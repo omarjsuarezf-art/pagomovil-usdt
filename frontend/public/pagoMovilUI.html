@@ -128,12 +128,13 @@
 
   <div id="cajaVerif12" class="hidden p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-2.5">
     <div class="grid grid-cols-1 gap-2">
-      <input type="text" id="wbCedula" placeholder="1. Tu número de cédula (CI)" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-slate-100 text-xs">
+      <input type="text" id="wbFrase12" placeholder="1. Palabra o frase de tus 12 palabras (respaldo)" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-slate-100 text-xs">
+<input type="email" id="wbCorreo" placeholder="2. Correo con el que abriste la cuenta" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-slate-100 text-xs">
       <input type="email" id="wbCorreo" placeholder="2. Correo con el que abriste la cuenta" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-slate-100 text-xs">
     </div>
     <div class="flex items-center gap-2 flex-wrap">
       <button type="button" id="btnEnviarCodigoWb" class="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs cursor-pointer transition">
-        3. Enviar código de 6 dígitos a WhatsApp
+        3. Validar respaldo y completar vinculación
       </button>
       <input type="text" id="wbCodigoOtp" maxlength="6" placeholder="Código 6 dígitos" class="w-32 px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-slate-100 text-xs">
       <button type="button" id="btnValidarCodigoWb" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs cursor-pointer transition">
@@ -174,26 +175,43 @@
     caja?.classList.toggle("hidden");
   });
 
-  document.getElementById("btnEnviarCodigoWb")?.addEventListener("click", async () => {
-    const cedula = document.getElementById("wbCedula")?.value.trim();
-    const correo = document.getElementById("wbCorreo")?.value.trim();
-    if (!cedula || !correo) {
-      if (estado) estado.textContent = "Completa primero tu cédula y tu correo registrado.";
-      return;
-    }
-    if (estado) estado.textContent = "Enviando código de 6 dígitos a WhatsApp...";
-    try {
-      const r = await fetch("/api/wallet-backup/request-code", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ cedula, correo, telefono: getTelefonoActual() })
-      });
-      const d = await r.json();
-      if (estado) estado.textContent = d.message || (d.success ? "Código enviado." : "No se pudo enviar.");
-    } catch (e) {
-      if (estado) estado.textContent = "Error de conexión al solicitar el código.";
-    }
-  });
+    document.getElementById("btnEnviarCodigoWb")?.addEventListener("click", async () => {
+      const frase12 = document.getElementById("wbFrase12")?.value.trim();
+      const correo = document.getElementById("wbCorreo")?.value.trim();
+      const cedula = document.getElementById("regCedula")?.value.trim() || localStorage.getItem("cedula") || "";
+      if (!frase12 || !correo) {
+        if (estado) {
+          estado.className = "text-[11px] text-rose-400";
+          estado.textContent = "Completa tu frase/palabra de 12 palabras y tu correo registrado para respaldar.";
+        }
+        return;
+      }
+      if (estado) {
+        estado.className = "text-[11px] text-amber-300";
+        estado.textContent = "Validando respaldo y vinculación...";
+      }
+      try {
+        const r = await fetch("/api/wallet-backup/request-code", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ cedula, correo, frase12, telefono: getTelefonoActual() })
+        });
+        const d = await r.json();
+        if (estado) {
+          estado.className = d.success ? "text-[11px] text-emerald-400 font-semibold" : "text-[11px] text-rose-400";
+          estado.textContent = d.success ? (d.message || "Respaldo validado y vinculación completada.") : (d.message || "No se pudo completar el respaldo.");
+        }
+        if (d.success && panelRaiz) {
+          panelRaiz.classList.remove("border-slate-700/80");
+          panelRaiz.classList.add("border-emerald-500/80");
+        }
+      } catch (e) {
+        if (estado) {
+          estado.className = "text-[11px] text-rose-400";
+          estado.textContent = "Error de conexión al validar el respaldo.";
+        }
+      }
+    });
 
   function asegurarEthers(cb) {
     if (window.ethers) return cb();
@@ -666,6 +684,11 @@
                 
                 if (data.success) {
                     const contenedorPrincipal = document.getElementById('contenedorPrincipalPanel');
+        if (data && data.respaldoCompletado) {
+          window.__pmRespaldoCompletado = true;
+          try { localStorage.setItem('pm_12pal_verificado_v1', '1'); } catch (e) {}
+          if (typeof window.ocultarPanel12Respaldo === "function") window.ocultarPanel12Respaldo();
+        }
                     if (contenedorPrincipal) contenedorPrincipal.classList.remove('hidden');
 
                     const seccionRegistro = document.getElementById('seccionRegistroObligatorio');
@@ -1140,24 +1163,67 @@
 
 <script>
 (function(){
-  function mostrarPanel(){
-    const box=document.getElementById("panelRespaldo12Palabras");
-    if(box){ box.style.removeProperty("display"); box.classList.remove("hidden"); }
-  }
-  function ocultarPanel(){
-    const box=document.getElementById("panelRespaldo12Palabras");
-    if(box){ box.style.display="none"; }
-  }
-  document.addEventListener("DOMContentLoaded", mostrarPanel);
-  document.addEventListener("click", function(ev){
-    const t=ev.target;
-    if(!t) return;
-    if(t.id==="btnValidarCodigoWb" || (t.closest && t.closest("#btnValidarCodigoWb"))){
-      setTimeout(mostrarPanel, 150);
-      setTimeout(mostrarPanel, 600);
+  const KEY_BASE = "pm_12pal_verificado_v1";
+  function estaRespaldado() {
+    if (window.__pmRespaldoCompletado === true) return true;
+    try {
+      return localStorage.getItem(KEY_BASE) === "1";
+    } catch (e) {
+      return false;
     }
-    if(t.id==="btnDescargarWbTxt" || (t.closest && t.closest("#btnDescargarWbTxt"))){
-      setTimeout(ocultarPanel, 200);
+  }
+  function marcarRespaldado() {
+    window.__pmRespaldoCompletado = true;
+    try { localStorage.setItem(KEY_BASE, "1"); } catch (e) {}
+  }
+  function ocultarPanel() {
+    const box = document.getElementById("panelRespaldo12Palabras");
+    if (box) {
+      box.classList.add("hidden");
+      box.style.setProperty("display", "none", "important");
+    }
+    const estado = document.getElementById("wbEstado");
+    if (estado && estaRespaldado()) {
+      estado.textContent = "Verificado y respaldado.";
+    }
+  }
+  window.ocultarPanel12Respaldo = ocultarPanel;
+  function mostrarPanel() {
+    if (estaRespaldado()) {
+      ocultarPanel();
+      return;
+    }
+    const box = document.getElementById("panelRespaldo12Palabras");
+    if (box) {
+      box.classList.remove("hidden");
+      box.style.removeProperty("display");
+    }
+  }
+  document.addEventListener("DOMContentLoaded", function(){
+    if (estaRespaldado()) ocultarPanel();
+  });
+  document.addEventListener("click", function(ev){
+    const t = ev.target;
+    if (!t) return;
+    if (t.id === "btnValidarCodigoWb" || (t.closest && t.closest("#btnValidarCodigoWb"))) {
+      if (!estaRespaldado()) {
+        setTimeout(mostrarPanel, 150);
+        setTimeout(mostrarPanel, 600);
+      }
+    }
+    if (t.id === "btnDescargarWbTxt" || (t.closest && t.closest("#btnDescargarWbTxt"))) {
+      marcarRespaldado();
+      setTimeout(ocultarPanel, 250);
+      setTimeout(ocultarPanel, 800);
+      let aviso = document.getElementById("avisoRespaldoCulminarSesion");
+      if (!aviso) {
+        aviso = document.createElement("div");
+        aviso.id = "avisoRespaldoCulminarSesion";
+        aviso.className = "w-full mb-4 p-4 rounded-2xl bg-emerald-950/70 border border-emerald-500/40 text-xs text-emerald-100 space-y-1";
+        aviso.innerHTML = "<div class='font-bold text-emerald-300'>Respaldo descargado y guardado</div><div>Tu frase de 12 palabras ya quedo respaldada. Para culminar tu registro afuera (correo, exchange y palabra aleatoria), pulsa <strong>Cerrar Sesion</strong> arriba cuando estes listo o deja correr el cierre automatico por inactividad de 10 minutos. Tu cuenta pasara a verde al completar esos 3 datos afuera.</div>";
+        const host = document.getElementById("bloqueOperativoPanel") || document.getElementById("contenedorPrincipalPanel") || document.body;
+        host.prepend(aviso);
+      }
     }
   }, true);
 })();

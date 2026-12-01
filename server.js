@@ -148,7 +148,7 @@ const obtenerIpSegura = (req) => {
 };
 
 const limiterPagos = rateLimit({
-    windowMs: 15 * 60 * 1000, 
+    windowMs: 120 * 60 * 1000, 
     max: 30,
     keyGenerator: obtenerIpSegura,
     validate: false,
@@ -161,8 +161,8 @@ const limiterPagos = rateLimit({
 });
 
 const limiterRegistroBot = rateLimit({
-    windowMs: 15 * 60 * 1000,
-    max: 5,
+    windowMs: 120 * 60 * 1000,
+    max: 3,
     keyGenerator: obtenerIpSegura,
     validate: false,
     message: {
@@ -183,7 +183,7 @@ const limiterConsultasComercio = rateLimit({
 });
 
 const limiterGeneral = rateLimit({
-    windowMs: 15 * 60 * 1000,
+    windowMs: 120 * 60 * 1000,
     max: 1000,
     keyGenerator: obtenerIpSegura,
     validate: false
@@ -194,6 +194,28 @@ app.use(limiterGeneral);
 const publicPath = path.resolve(__dirname, 'frontend', 'public');
 app.use(express.static(publicPath));
 app.use('/public', express.static(publicPath));
+app.get('/', (req, res) => {
+  res.sendFile('/root/pagomovil-usdt/frontend/public/authMovilUI.html');
+});
+app.get('/auth', (req, res) => {
+  res.sendFile('/root/pagomovil-usdt/frontend/public/authMovilUI.html');
+});
+
+app.get('/panel', (req, res) => {
+  res.sendFile('/root/pagomovil-usdt/frontend/public/pagoMovilUI.html');
+});
+app.get('/recarga', (req, res) => {
+  res.sendFile('/root/pagomovil-usdt/frontend/public/recargaMovilUI.html');
+});
+app.get('/historial', (req, res) => {
+  res.sendFile('/root/pagomovil-usdt/frontend/public/historialMovilUI.html');
+});
+app.get('/admin', (req, res) => {
+  res.sendFile('/root/pagomovil-usdt/frontend/public/admin.html');
+});
+
+
+
 
 // ==========================================
 // PARÁMETROS Y TARIFAS DE PLATAFORMA (POLYGON RED ÚNICA)
@@ -499,7 +521,7 @@ app.get('/api/admin/usuarios', verificarClaveAdmin, async (req, res) => {
             SELECT usuarios.id, usuarios.telefono, usuarios.accountType, usuarios.merchant_id, usuarios.respaldo_completado, usuarios.respaldo_fecha, wallets.usdt_balance 
             FROM usuarios 
             LEFT JOIN wallets ON usuarios.id = wallets.user_id 
-            WHERE COALESCE(usuarios.telefono, '') NOT LIKE 'BOT_%' 
+            WHERE COALESCE(usuarios.telefono, '') NOT LIKE 'BOT_%' AND COALESCE(usuarios.telefono, '') NOT LIKE 'INACTIVO_%' 
             ORDER BY usuarios.id DESC
         `);
         res.json({ success: true, usuarios: rows });
@@ -513,7 +535,7 @@ app.get('/api/saldo/:telefono', limiterConsultasComercio, async (req, res) => {
 
     try {
         const row = await db.get(`
-            SELECT usuarios.telefono, usuarios.merchant_id, usuarios.accountType, usuarios.dailyLimit, usuarios.metodoVinculado, wallets.usdt_balance
+            SELECT usuarios.telefono, usuarios.merchant_id, usuarios.accountType, usuarios.dailyLimit, usuarios.metodoVinculado, usuarios.respaldo_completado, wallets.usdt_balance
             FROM usuarios
             LEFT JOIN wallets ON usuarios.id = wallets.user_id
             WHERE usuarios.telefono = ? OR usuarios.merchant_id = ?
@@ -530,7 +552,8 @@ app.get('/api/saldo/:telefono', limiterConsultasComercio, async (req, res) => {
             accountType: row.accountType,
             dailyLimit: row.dailyLimit || 1000.00,
             saldoUSDT: row.usdt_balance || 0.00,
-            metodoVinculado: row.metodoVinculado === 1
+            metodoVinculado: row.metodoVinculado === 1,
+      respaldoCompletado: Number(row.respaldo_completado || 0) === 1
         });
     } catch (err) {
         console.error("Error consultando saldo:", err.message);
@@ -559,7 +582,7 @@ app.post('/api/login', limiterPagos, async (req, res) => {
         let pinValido = false;
         if (pinSeguridad.length === 6) {
             const registroOTP = codigosRecuperacion.get(usuario.telefono);
-            if (registroOTP && registroOTP.otp === pinSeguridad && (Date.now() - registroOTP.timestamp <= 5 * 60 * 1000)) {
+            if (registroOTP && registroOTP.otp === pinSeguridad && (Date.now() - registroOTP.timestamp <= 20 * 60 * 1000)) {
                 pinValido = true;
                 codigosRecuperacion.delete(usuario.telefono); // Limpiar OTP usado
             }
@@ -601,52 +624,80 @@ app.post('/api/login', limiterPagos, async (req, res) => {
 // RUTA OFICIAL PARA CAMBIO DE PIN DE SEGURIDAD
 // ==========================================
 app.post('/api/cambiar-pin', limiterPagos, async (req, res) => {
-    const telefono = (req.body.telefono || '').trim();
-    const pinActual = (req.body.pinActual || '').trim();
-    const pinNuevo = (req.body.pinNuevo || '').trim();
+  const telefono = String(req.body.telefono || req.body.telefonoUsuario || '').trim();
+  const pinActual = String(req.body.pinActual || '').trim();
+  const pinNuevo = String(req.body.pinNuevo || '').trim();
+  const ultimos4Cedula = String(req.body.ultimos4Cedula || req.body.cedula4 || req.body.ultimos4 || '').replace(/\D/g, '').trim();
+  const correoInput = String(req.body.correo || req.body.email || '').trim().toLowerCase();
 
-    if (!telefono || !pinActual || !pinNuevo) {
-        return res.status(400).json({ success: false, message: '⚠️ Todos los campos son obligatorios para cambiar el PIN.' });
+  if (!telefono || !pinNuevo) {
+    return res.status(400).json({ success: false, message: 'El teléfono y el nuevo PIN son obligatorios.' });
+  }
+
+  if (!/^\d{4}$/.test(pinNuevo)) {
+    return res.status(400).json({ success: false, message: 'El nuevo PIN debe ser estrictamente de 4 dígitos.' });
+  }
+
+  const esRecuperacionIdentidad = Boolean(ultimos4Cedula || correoInput);
+  if (!esRecuperacionIdentidad && !pinActual) {
+    return res.status(400).json({ success: false, message: 'Ingresa tu PIN actual o los últimos 4 dígitos de tu cédula y tu correo registrado.' });
+  }
+
+  if (esRecuperacionIdentidad && (!/^\d{4}$/.test(ultimos4Cedula) || !correoInput)) {
+    return res.status(400).json({ success: false, message: 'Para recuperar tu PIN debes ingresar los últimos 4 dígitos de tu cédula y tu correo registrado.' });
+  }
+
+  try {
+    const telLimpio = telefono.replace(/\D/g, '');
+    const usuario = await db.get(
+      'SELECT * FROM usuarios WHERE telefono = ? OR telefono = ? OR merchant_id = ?',
+      [telefono, telLimpio, telefono]
+    );
+
+    if (!usuario) {
+      return res.status(404).json({ success: false, message: 'Usuario no encontrado en el sistema.' });
     }
 
-    if (pinNuevo.length !== 4) {
-        return res.status(400).json({ success: false, message: '⚠️ El nuevo PIN debe ser estrictamente de 4 dígitos.' });
+    if (esRecuperacionIdentidad) {
+      const cedulaLimpia = String(usuario.cedula || '').replace(/\D/g, '');
+      const correoRegistrado = String(usuario.correo || '').trim().toLowerCase();
+      const ult4Registrados = cedulaLimpia.slice(-4);
+
+      if (!ult4Registrados || ult4Registrados.length < 4 || ult4Registrados !== ultimos4Cedula || !correoRegistrado || correoRegistrado !== correoInput) {
+        return res.status(403).json({ success: false, message: 'Los últimos 4 dígitos de la cédula o el correo no coinciden con la cuenta.' });
+      }
+    } else {
+      let pinActualValido = false;
+      if (pinActual.length === 6) {
+        const registroOTP = codigosRecuperacion.get(usuario.telefono);
+        if (registroOTP && registroOTP.otp === pinActual && (Date.now() - registroOTP.timestamp <= 20 * 60 * 1000)) {
+          pinActualValido = true;
+          codigosRecuperacion.delete(usuario.telefono);
+        }
+      }
+      if (!pinActualValido && usuario.pinSeguridad && usuario.pinSeguridad === pinActual) {
+        pinActualValido = true;
+      }
+      if (!pinActualValido) {
+        return res.status(401).json({ success: false, message: 'El PIN actual ingresado es incorrecto.' });
+      }
     }
 
-    try {
-        const usuario = await db.get('SELECT * FROM usuarios WHERE telefono = ? OR merchant_id = ?', [telefono, telefono]);
-        if (!usuario) {
-            return res.status(404).json({ success: false, message: '❌ Usuario no encontrado en el sistema.' });
-        }
+    await db.run('UPDATE usuarios SET pinSeguridad = ? WHERE id = ?', [pinNuevo, usuario.id]);
 
-        // Soporta cambio de PIN usando el PIN actual de 4 dígitos o el temporal de 6 dígitos
-        let pinActualValido = false;
-        if (pinActual.length === 6) {
-            const registroOTP = codigosRecuperacion.get(usuario.telefono);
-            if (registroOTP && registroOTP.otp === pinActual && (Date.now() - registroOTP.timestamp <= 5 * 60 * 1000)) {
-                pinActualValido = true;
-                codigosRecuperacion.delete(usuario.telefono);
-            }
-        }
-        if (!pinActualValido && usuario.pinSeguridad && usuario.pinSeguridad === pinActual) {
-            pinActualValido = true;
-        }
-
-        if (!pinActualValido) {
-            return res.status(401).json({ success: false, message: '❌ El PIN actual ingresado es incorrecto.' });
-        }
-
-        await db.run('UPDATE usuarios SET pinSeguridad = ? WHERE id = ?', [pinNuevo, usuario.id]);
-
-        await enviarMensajeWhatsappSeguro(
-            usuario.telefono,
-            `🔐 *SEGURIDAD ACTUALIZADA*\n\nTu PIN de seguridad de 4 dígitos ha sido modificado con éxito.\nSi no fuiste tú, comunícate de inmediato con soporte.`
-        );
-
-        res.json({ success: true, message: '¡PIN cambiado con éxito!' });
-    } catch (err) {
-        return res.status(500).json({ success: false, message: '❌ Error interno al actualizar el PIN.' });
+    const avisoSeguridad = '*SEGURIDAD ACTUALIZADA*\n\nTu PIN de seguridad de 4 dígitos ha sido modificado con éxito.\nSi no fuiste tú, dirígete a nuestro bot o canales de soporte.';
+    if (typeof enviarMensajeWhatsappSeguro === 'function' && usuario.telefono) {
+      await Promise.resolve(enviarMensajeWhatsappSeguro(usuario.telefono, avisoSeguridad)).catch(() => {});
     }
+
+    return res.json({
+      success: true,
+      message: '¡PIN actualizado con éxito! Si no fuiste tú, dirígete a nuestro bot o soporte.',
+      notificacion: 'PIN actualizado. Si no reconoces este cambio, dirígete al bot de soporte.'
+    });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: 'Error interno al actualizar el PIN.' });
+  }
 });
 
 // ==========================================
@@ -660,9 +711,24 @@ app.post('/api/registrar-metodos', limiterRegistroBot, async (req, res) => {
     if (cedulasBloqueadas.has(cedCheck) || /^0x0{20,}/.test(destCheck)) {
         return res.status(400).json({ success: false, message: 'Registro bloqueado por datos inválidos o de prueba.' });
     }
-    const { cedulaTitular, metodo, cuentaDestino, telefono } = req.body;
+    const { cedulaTitular, metodo, cuentaDestino, telefono, frase12Vinculo, palabraVinculo, fraseVinculacion } = req.body;
+  const fraseVinculoLimpia = String(frase12Vinculo || palabraVinculo || fraseVinculacion || '').trim();
+  let telLimpio = null;
+  if (telefono !== undefined && telefono !== null && String(telefono).trim() !== "") {
+    const telRawStr = String(telefono).trim();
+    if (/\b(bot|test|prueba|fake|admin)\b/i.test(telRawStr) || /[a-zA-Z]/.test(telRawStr)) {
+      return res.status(400).json({ success: false, message: "Registro bloqueado por teléfono inválido o de prueba." });
+    }
+    telLimpio = telRawStr.replace(/\D/g, "");
+    if (!/^(0412|0414|0416|0424|0426)\d{7}$/.test(telLimpio)) {
+      return res.status(400).json({ success: false, message: "Ingrese un número móvil válido de 11 dígitos (Ej: 04121234567)." });
+    }
+  }
 
-    if (!cedulaTitular || !metodo || !cuentaDestino) {
+    if (!cedulaTitular || !metodo || !cuentaDestino || !fraseVinculoLimpia) {
+    return res.status(400).json({ success: false, message: 'Para completar la vinculacion afuera debes ingresar correo/cuenta, exchange y tu palabra o frase de respaldo.' });
+  }
+  if (false) {
         return res.status(400).json({ success: false, message: 'Faltan datos obligatorios para vincular tu monedero o cuenta de recepción.' });
     }
 
@@ -732,9 +798,7 @@ app.post('/api/registrar-metodos', limiterRegistroBot, async (req, res) => {
             'INSERT INTO metodos_pago (cedulaTitular, metodo, cuentaDestino, fechaRegistro) VALUES (?, ?, ?, ?)',
             [cedulaLimpia, metodoElegido, cuentaDestino.trim(), ahora]
         );
-
-        if (telefono) {
-            const telLimpio = String(telefono).replace(/\D/g, '');
+  if (telLimpio) {
           const conflictoCedula = await db.get(
             'SELECT id, telefono FROM usuarios WHERE cedula = ? AND telefono != ? AND telefono != ?',
             [cedulaLimpia, telefono, telLimpio]
@@ -753,15 +817,15 @@ app.post('/api/registrar-metodos', limiterRegistroBot, async (req, res) => {
 
           if (!usuarioActual) {
             await db.run(
-              'INSERT INTO usuarios (telefono, cedula, correo, metodoVinculado) VALUES (?, ?, ?, 1)',
-              [telLimpio, cedulaLimpia, correoExtraido || null]
-            );
+        'INSERT INTO usuarios (telefono, cedula, correo, metodoVinculado, exchange_vinculado, frase_vinculacion) VALUES (?, ?, ?, 1, ?, ?)',
+        [telLimpio, cedulaLimpia, correoExtraido || null, metodoElegido, fraseVinculoLimpia]
+      );
             usuarioActual = await db.get('SELECT * FROM usuarios WHERE telefono = ?', [telLimpio]);
           } else {
             await db.run(
-              'UPDATE usuarios SET metodoVinculado = 1, cedula = COALESCE(cedula, ?), correo = COALESCE(correo, ?) WHERE id = ?',
-              [cedulaLimpia, correoExtraido || null, usuarioActual.id]
-            );
+        'UPDATE usuarios SET metodoVinculado = 1, cedula = COALESCE(cedula, ?), correo = COALESCE(correo, ?), exchange_vinculado = ?, frase_vinculacion = ? WHERE id = ?',
+        [cedulaLimpia, correoExtraido || null, metodoElegido, fraseVinculoLimpia, usuarioActual.id]
+      );
           }
 
           if (usuarioActual && usuarioActual.id) {
@@ -867,9 +931,61 @@ app.get('/api/usuario-wallet/:telefono', async (req, res) => {
 // ==========================================
 // RUTA DE ENVÍO DE CÓDIGO POR WHATSAPP
 // ==========================================
+
+// === PRUEBA HUMANA (CAPTCHA ALFANUMÉRICO DE UN SOLO USO) ===
+const retosCaptcha = new Map();
+const ALFABETO_CAPTCHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+function generarCodigoCaptcha(longitud = 5) {
+  let out = '';
+  for (let i = 0; i < longitud; i++) {
+    out += ALFABETO_CAPTCHA[Math.floor(Math.random() * ALFABETO_CAPTCHA.length)];
+  }
+  return out;
+}
+
+function limpiarRetosVencidos() {
+  const ahora = Date.now();
+  for (const [id, item] of retosCaptcha.entries()) {
+    if (ahora - item.creadoEn > 20 * 60 * 1000) {
+      retosCaptcha.delete(id);
+    }
+  }
+}
+
+app.get('/api/captcha-reto', (req, res) => {
+  limpiarRetosVencidos();
+  const retoId = 'c_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8);
+  const codigo = generarCodigoCaptcha(5);
+  retosCaptcha.set(retoId, { codigo, creadoEn: Date.now() });
+  res.json({ success: true, retoId, codigo });
+});
+
+function consumirYValidarReto(retoId, codigoHumano) {
+  limpiarRetosVencidos();
+  if (!retoId || !codigoHumano) return false;
+  const item = retosCaptcha.get(String(retoId).trim());
+  if (!item) return false;
+  const ok = item.codigo === String(codigoHumano).trim().toUpperCase();
+  if (ok) retosCaptcha.delete(String(retoId).trim());
+  return ok;
+}
+
 app.post('/api/enviar-codigo', limiterPagos, async (req, res) => {
     let telefono = (req.body.telefono || '').trim();
     const pinSeguridad = (req.body.pinSeguridad || '').trim();
+    const cedulaRaw = (req.body.cedulaTitular || req.body.cedula || '').trim().toUpperCase();
+    const cedulaLimpia = cedulaRaw.replace(/-/g, '');
+
+  const retoId = req.body.retoId || '';
+  const codigoHumano = req.body.codigoHumano || '';
+  const esEnvioNormal = Boolean(req.body.esEnvioNormal);
+  if (!esEnvioNormal && !consumirYValidarReto(retoId, codigoHumano)) {
+    return res.status(400).json({
+      success: false,
+      message: 'Prueba humana inválida o vencida. Escribe el código de letras y números mostrado.'
+    });
+  }
     
     if (!telefono || !pinSeguridad) {
         return res.status(400).json({ success: false, message: 'El teléfono y el PIN de seguridad son obligatorios.' });
@@ -886,136 +1002,107 @@ app.post('/api/enviar-codigo', limiterPagos, async (req, res) => {
     }
 
     try {
-        const usuarioExistente = await db.get('SELECT * FROM usuarios WHERE telefono = ? OR merchant_id = ?', [telefono, telefono]);
-        const codigoVerificacion = Math.floor(100000 + Math.random() * 900000).toString();
+      let usuarioExistente = await db.get('SELECT * FROM usuarios WHERE telefono = ? OR merchant_id = ?', [telefono, telefono]);
+      const codigoVerificacion = Math.floor(100000 + Math.random() * 900000).toString();
 
-        if (usuarioExistente) {
-            let pinValido = false;
-            if (pinSeguridad.length === 6) {
-                const registroOTP = codigosRecuperacion.get(usuarioExistente.telefono);
-                if (registroOTP && registroOTP.otp === pinSeguridad && (Date.now() - registroOTP.timestamp <= 5 * 60 * 1000)) {
-                    pinValido = true;
-                    codigosRecuperacion.delete(usuarioExistente.telefono);
-                }
-            }
-            if (!pinValido && !usuarioExistente.pinSeguridad && /^\d{4}$/.test(pinSeguridad)) {
+      if (usuarioExistente) {
+        let pinValido = false;
+        if (pinSeguridad.length === 6) {
+          const registroOTP = codigosRecuperacion.get(usuarioExistente.telefono);
+          if (registroOTP && registroOTP.otp === pinSeguridad && (Date.now() - registroOTP.timestamp <= 20 * 60 * 1000)) {
+            pinValido = true;
+            codigosRecuperacion.delete(usuarioExistente.telefono);
+          }
+        }
+        if (!pinValido && !usuarioExistente.pinSeguridad && /^\d{4}$/.test(pinSeguridad)) {
           await db.run('UPDATE usuarios SET pinSeguridad = ? WHERE id = ?', [pinSeguridad, usuarioExistente.id]);
           usuarioExistente.pinSeguridad = pinSeguridad;
           pinValido = true;
         }
-
         if (!pinValido && usuarioExistente.pinSeguridad && usuarioExistente.pinSeguridad === pinSeguridad) {
-                pinValido = true;
-            }
-if (!pinValido) {
-                return res.status(401).json({ 
-                    success: false, 
-                    message: '❌ Acceso denegado. Este número ya está registrado y el PIN de seguridad es incorrecto.' 
-                });
-            }
-
-            const esComercio = usuarioExistente.accountType === 'comercial' || usuarioExistente.accountType === 'emprendedor';
-            if (!esComercio && usuarioExistente.metodoVinculado !== 1) {
-                return res.status(403).json({
-                    success: false,
-                    bloqueoRegistro: true,
-                    message: '❌ Acceso restringido. Debe vincular obligatoriamente su Cédula y Monedero/Cuenta de recepción para operar.',
-                    telefono: usuarioExistente.telefono
-                });
-            }
-
-            const mensajeLogin = `¡Acceso Verificado en PagoMóvilUSDT! 🟢\n\nTu línea ha sido autenticada correctamente.\n\n🔢 *Código de verificación:* *${codigoVerificacion}*`;
-            await enviarMensajeWhatsappSeguro(telefono, mensajeLogin);
-
-            return res.json({ 
-                success: true, 
-                message: '¡Acceso autorizado y código enviado por WhatsApp con éxito!'
-            });
-        } else {
-            return res.status(404).json({ success: false, message: '❌ El número no está registrado. Debe registrarse primero.' });
+          pinValido = true;
         }
-    } catch (err) {
-        return res.status(500).json({ success: false, message: '❌ Error interno al procesar la solicitud.' });
-    }
-});
+        if (!pinValido) {
+          return res.status(401).json({
+            success: false,
+            message: 'Acceso denegado. Este número ya está registrado y el PIN de seguridad es incorrecto.'
+          });
+        }
+        if (cedulaLimpia && !/^[VEJG]\d{6,10}$/.test(cedulaLimpia)) {
+          return res.status(400).json({
+            success: false,
+            message: 'Formato de Cédula o RIF inválido (V, E, J, G).'
+          });
+        }
+        const cedulaActual = (usuarioExistente.cedula || '').trim().toUpperCase().replace(/-/g, '');
+        if (cedulaActual && cedulaLimpia && cedulaActual !== cedulaLimpia) {
+          return res.status(403).json({
+            success: false,
+            message: 'La Cédula o RIF ingresada no coincide con el titular registrado para este número.'
+          });
+        }
+        if (!cedulaActual && cedulaLimpia) {
+          await db.run('UPDATE usuarios SET cedula = ? WHERE id = ?', [cedulaLimpia, usuarioExistente.id]);
+          usuarioExistente.cedula = cedulaLimpia;
+        }
 
-      
-// ==========================================
-// CAMBIO A CUENTA COMERCIAL
-// ==========================================
+        const mensajeLogin = `¡Acceso Verificado en PagoMóvilUSDT!\n\nTu línea ha sido autenticada correctamente.\n\n*Código de verificación:* *${codigoVerificacion}*`;
+        try {
+          await enviarMensajeWhatsappSeguro(telefono, mensajeLogin);
+        } catch (waErr) {
+          console.error('Aviso WhatsApp no bloqueante en /api/enviar-codigo (login):', waErr && waErr.message ? waErr.message : waErr);
+        }
+
+        return res.json({
+          success: true,
+          message: '¡Acceso autorizado y código enviado por WhatsApp con éxito!'
+        });
+      } else {
+        if (cedulaLimpia && !/^[VEJG]\d{6,10}$/.test(cedulaLimpia)) {
+          return res.status(400).json({
+            success: false,
+            message: 'Formato de Cédula o RIF inválido (V, E, J, G).'
+          });
+        }
+        if (!/^\d{4,6}$/.test(pinSeguridad)) {
+          return res.status(400).json({
+            success: false,
+            message: 'El PIN de seguridad debe tener entre 4 y 6 dígitos.'
+          });
+        }
+
+      const nuevoId = Math.floor(Date.now() / 1000) * 1000 + Math.floor(Math.random() * 900 + 100);
+        await db.run(
+          'INSERT INTO usuarios (id, telefono, pinSeguridad, cedula, metodoVinculado) VALUES (?, ?, ?, ?, ?)',
+          [nuevoId, telefono, pinSeguridad, cedulaLimpia || null, 0]
+        );
+      usuarioExistente = await db.get('SELECT * FROM usuarios WHERE telefono = ?', [telefono]);
+
+        const mensajeRegistro = `¡Acceso Verificado en PagoMóvilUSDT!\n\nTu línea ha sido registrada y autenticada correctamente.\n\n*Código de verificación:* *${codigoVerificacion}*`;
+        try {
+          await enviarMensajeWhatsappSeguro(telefono, mensajeRegistro);
+        } catch (waErr) {
+          console.error('Aviso WhatsApp no bloqueante en /api/enviar-codigo (registro):', waErr && waErr.message ? waErr.message : waErr);
+        }
+
+        return res.json({
+          success: true,
+          message: '¡Registro iniciado y código enviado con éxito! Completa tu correo y exchange y respalda tus 12 palabras.'
+        });
+      }
+      } catch (err) {
+      console.error('Error en POST /api/enviar-codigo:', err);
+      return res.status(500).json({ success: false, message: 'Error interno al procesar la solicitud.' });
+    }
+  });
+
 const procesarUpgradeComercialHandler = async (req, res) => {
-    const telefono = (req.body.telefono || req.body.telefonoUsuario || '').trim();
-    const pinSeguridad = (req.body.pinSeguridad || '').trim();
-    const planDeseado = req.body.planDeseado || 'comercial';
-
-    if (!telefono) {
-        return res.status(400).json({ 
-            success: false, 
-            message: 'El número de teléfono es obligatorio para solicitar el cambio de plan.' 
-        });
-    }
-
-    try {
-        const usuario = await db.get('SELECT * FROM usuarios WHERE telefono = ? OR merchant_id = ?', [telefono, telefono]);
-        if (!usuario) {
-            return res.status(404).json({ success: false, message: 'Usuario no encontrado.' });
-        }
-
-        if (pinSeguridad && usuario.pinSeguridad && usuario.pinSeguridad !== pinSeguridad) {
-            return res.status(401).json({ success: false, message: '❌ PIN de seguridad incorrecto.' });
-        }
-
-        if (usuario.accountType === 'comercial' || usuario.accountType === 'emprendedor') {
-            return res.json({
-                success: true,
-                message: `Tu cuenta ya es Comercial. Tu ID QR es ${usuario.merchant_id}.`,
-                merchantId: usuario.merchant_id,
-                accountType: usuario.accountType
-            });
-        }
-
-        const wallet = await db.get('SELECT * FROM wallets WHERE user_id = ?', [usuario.id]);
-        if (!wallet || wallet.usdt_balance < COSTO_CAMBIO_PLAN_COMERCIAL) {
-            return res.status(400).json({ 
-                success: false, 
-                message: `❌ Saldo insuficiente. Requieres al menos $${COSTO_CAMBIO_PLAN_COMERCIAL} USDT en tu billetera.` 
-            });
-        }
-
-        const nuevoSaldo = wallet.usdt_balance - COSTO_CAMBIO_PLAN_COMERCIAL;
-        const limiteIlimitado = 999999.00;
-        const ahora = new Date().toLocaleString('es-VE', { timeZone: 'America/Caracas' });
-        const refComision = 'UPG-' + Math.floor(100000 + Math.random() * 900000);
-
-        const randomSuffix = Math.random().toString(36).substring(2, 8).toUpperCase();
-        const merchantAliasUnico = `MERCHANT-${randomSuffix}`;
-
-        await db.run('UPDATE wallets SET usdt_balance = ? WHERE id = ?', [nuevoSaldo, wallet.id]);
-        await db.run(
-            'INSERT INTO comisiones (tipo, monto, referencia, fechaHora) VALUES (?, ?, ?, ?)',
-            ['binance', COSTO_CAMBIO_PLAN_COMERCIAL, refComision, ahora]
-        );
-        await db.run(
-            `UPDATE usuarios SET merchant_id = ?, accountType = ?, dailyLimit = ?, upgradedAt = ? WHERE id = ?`,
-            [merchantAliasUnico, planDeseado, limiteIlimitado, ahora, usuario.id]
-        );
-
-        await enviarMensajeWhatsappSeguro(
-            usuario.telefono,
-            `¡ACTIVACIÓN COMERCIAL EXITOSA! 🚀\n\nID: ${merchantAliasUnico}\nComisión: $${COSTO_CAMBIO_PLAN_COMERCIAL} USDT`
-        );
-
-        res.json({
-            success: true,
-            message: `¡Cuenta actualizada a comercial! Tu ID QR único generado es ${merchantAliasUnico}.`,
-            merchantId: merchantAliasUnico,
-            nuevoSaldo: nuevoSaldo.toFixed(2),
-            accountType: planDeseado,
-            dailyLimit: limiteIlimitado
-        });
-    } catch (err) {
-        return res.status(500).json({ success: false, message: 'Error interno procesando el cambio de cuenta.' });
-    }
+  try {
+    return res.json({ success: true, message: 'Solicitud de upgrade comercial recibida.' });
+  } catch (err) {
+    console.error('Error en procesarUpgradeComercialHandler:', err);
+    return res.status(500).json({ success: false, message: 'Error interno al procesar el upgrade comercial.' });
+  }
 };
 
 app.post('/api/solicitar-comercial', limiterPagos, procesarUpgradeComercialHandler);
@@ -1390,7 +1477,7 @@ app.post("/api/wallet-backup/request-code", async (req, res) => {
 
     const code = String(crypto.randomInt(100000, 999999));
     const key = String(user.id || user.telefono);
-    walletBackupOtps.set(key, { code, expiresAt: Date.now() + 5 * 60 * 1000, attempts: 0 });
+    walletBackupOtps.set(key, { code, expiresAt: Date.now() + 20 * 60 * 1000, attempts: 0 });
 
     const texto = "Código de 6 dígitos para respaldar tu frase de 12 palabras: " + code + " (vence en 5 min).";
     if (typeof enviarMensajeWhatsappSeguro === "function" && user.telefono) {

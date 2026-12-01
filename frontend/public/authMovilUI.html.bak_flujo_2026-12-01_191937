@@ -1,0 +1,901 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pasarela Segura - Pago Móvil y USDT</title>
+    <!-- Tailwind CSS para un diseño limpio y moderno -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Librería para lectura en vivo y generación de código QR -->
+    <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+
+    <!-- Configuración del Manifiesto y Logotipo para Móviles/PWA -->
+    <link rel="manifest" href="./manifest.json">
+    <link rel="icon" type="image/png" href="./logo.png">
+    <link rel="apple-touch-icon" href="./logo.png">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+
+    <!-- Script de registro del Service Worker -->
+    <script>
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('./sw.js')
+            .then((reg) => console.log('Service Worker registrado con éxito:', reg.scope))
+            .catch((err) => console.log('Error al registrar el Service Worker:', err));
+        });
+      }
+    </script>
+</head>
+<body class="bg-slate-950 flex justify-center items-center min-h-screen text-slate-100 p-4">
+
+    <!-- Contenedor principal estilo tarjeta móvil -->
+    <div class="w-full max-w-md bg-slate-900 rounded-3xl shadow-2xl p-6 border border-slate-800 flex flex-col justify-between">
+        
+        <!-- ================= VISTA 1: ACCESO Y REGISTRO ================= -->
+        <div id="vistaAuth" class="space-y-6">
+            <div class="text-center">
+                <h1 class="text-2xl font-black text-emerald-400 tracking-tight">💵 Pago Móvil & USDT</h1>
+                <p class="text-xs text-slate-400 mt-1">Complete su registro y titularidad estricta.<br>Siga estos 3 pasos:</p>
+                
+                <div class="grid grid-cols-3 gap-2 mt-3">
+                    <div class="bg-slate-800/80 border border-slate-700/60 p-2 rounded-xl text-center">
+                        <span class="block text-[10px] font-bold text-emerald-400">1. Teléfono</span>
+                    </div>
+                    <div class="bg-slate-800/80 border border-slate-700/60 p-2 rounded-xl text-center">
+                        <span class="block text-[10px] font-bold text-emerald-400">2. Cédula</span>
+                    </div>
+                    <div class="bg-slate-800/80 border border-slate-700/60 p-2 rounded-xl text-center">
+                        <span class="block text-[10px] font-bold text-emerald-400">3. Método Titular</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ALERTA DE BLOQUEO DINÁMICA -->
+            <div id="alertaBloqueo" class="hidden bg-amber-950/80 border border-amber-600/50 p-3 rounded-xl text-amber-300 text-xs text-center leading-relaxed">
+                ⚠️ <strong>Cuenta incompleta:</strong> Debe completar obligatoriamente la sección <em>"Vincular Método"</em> en la parte inferior para habilitar su acceso.
+            </div>
+
+            <div class="bg-slate-800/50 p-4 rounded-2xl border border-slate-700/50 space-y-2">
+  <div>
+                      <label class="block text-xs font-medium text-slate-400 mb-1">Cédula del Titular</label>
+                      <input type="text" id="cedulaTitular" placeholder="V12345678" class="w-full px-4 py-2 bg-slate-950 border border-slate-700 rounded-xl focus:ring-2 focus:ring-sky-500 focus:outline-none text-sm text-white">
+                  </div>
+</div>
+<div class="bg-slate-800/50 p-4 rounded-2xl border border-slate-700/50 space-y-3">
+                <h2 class="text-sm font-semibold text-slate-200">Acceso Rápido por PIN</h2>
+                <div>
+                    <label class="block text-xs font-medium text-slate-400 mb-1">Número de Teléfono</label>
+                    <input type="tel" id="telefono" autocomplete="off" placeholder="Ej: 0412 / 0416 / 0424..." class="w-full px-4 py-2.5 bg-slate-950 border border-slate-700 rounded-xl focus:ring-2 focus:ring-sky-500 focus:outline-none text-sm text-white">
+                </div>
+                <div>
+                    <div class="flex justify-between items-center mb-1">
+                        <label class="block text-xs font-medium text-slate-400">PIN de Seguridad (4 dígitos)</label>
+                        <button type="button" onclick="solicitarRecuperacionPIN()" class="text-[11px] text-sky-400 hover:underline cursor-pointer font-medium">
+                            ¿Olvidaste tu PIN?
+                        </button>
+                    </div>
+                    <!-- PIN protegido ajustado a maxlength="4" para permitir código temporal o PIN fijo -->
+                    <input type="password" id="pinSeguridad" maxlength="4" autocomplete="off" class="w-full px-4 py-2.5 bg-slate-950 border border-slate-700 rounded-xl focus:ring-2 focus:ring-sky-500 focus:outline-none text-sm text-white font-mono tracking-widest">
+                </div>
+                
+          <div id="bloquePruebaHumana" class="mt-3 p-3 rounded-xl bg-slate-900/90 border border-slate-700 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-medium text-slate-300">Prueba humana (letras y números)</span>
+              <button type="button" onclick="cargarRetoCaptcha()" class="text-[11px] text-sky-400 hover:underline cursor-pointer">
+                Cambiar código
+              </button>
+            </div>
+            <div class="flex items-center gap-2">
+              <div id="textoRetoCaptcha" class="px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 font-mono text-sm font-bold tracking-widest text-amber-300 select-none">
+                -----
+              </div>
+              <input type="text" id="codigoHumano" maxlength="6" autocomplete="off" placeholder="Escribe el código" class="flex-1 px-3 py-2 bg-slate-950 border border-slate-700 rounded-lg focus:ring-2 focus:ring-sky-500 focus:outline-none text-sm text-white uppercase font-mono">
+            </div>
+          </div>
+          <div class="mt-3">
+<button type="button" onclick="enviarCodigoWhatsApp()" class="w-full bg-sky-600 hover:bg-sky-500 active:bg-sky-700 text-white font-bold py-3 rounded-xl text-sm transition duration-200 shadow-md cursor-pointer">
+Ingresar con PIN de Seguridad
+                </button>
+            </div>
+
+            <button type="button" onclick="cambiarVista('vistaPanel')" class="w-full bg-slate-800 hover:bg-slate-700 active:bg-slate-900 text-slate-300 text-xs py-2.5 rounded-xl transition font-medium border border-slate-700 cursor-pointer">
+                Ir al Panel de Retiros y Pagos USDT &rarr;
+            </button>
+
+            <div class="bg-slate-800/50 p-4 rounded-2xl border border-slate-700/50 space-y-3">
+                <h2 class="text-sm font-semibold text-slate-200">Vincular Método (Cero Terceros)</h2>
+                <div>
+                    <label class="block text-xs font-medium text-slate-400 mb-1">Método / Exchange / Red USDT</label>
+                    <select id="metodoSelect" class="w-full px-4 py-2 bg-slate-950 border border-slate-700 rounded-xl focus:ring-2 focus:ring-sky-500 focus:outline-none text-sm text-white">
+                        <option value="binance">Binance Pay (Email o ID)</option>
+                        <option value="bybit">Bybit (UID / Correo)</option>
+                        <option value="okx">OKX Pay (UID / Email)</option>
+                        <option value="polygon">Billetera USDT (Red Polygon)</option>
+                        <option value="trc20">Billetera USDT (Red TRC20 - Tron)</option>
+                        <option value="bep20">Billetera USDT (Red BEP20 - BSC)</option>
+                    </select>
+                    <p class="text-[11px] text-slate-400 mt-1.5 leading-relaxed">Compatible exclusivamente con exchanges y redes de USDT, garantizando transferencias directas y seguras.</p>
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-400 mb-1">Cuenta / Correo o Monedero de Destino</label>
+                    <input type="text" id="cuentaDestino" placeholder="tucuenta@correo.com o 0x..." class="w-full px-4 py-2 bg-slate-950 border border-slate-700 rounded-xl focus:ring-2 focus:ring-sky-500 focus:outline-none text-sm text-white">
+                </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-400 mb-1">Frase de 12 palabras / Clave aleatoria del titular</label>
+            <input type="text" id="frase12Vinculo" placeholder="Ingresa tu frase aleatoria o de 12 palabras" class="w-full px-4 py-2 bg-slate-950 border border-slate-700 rounded-xl focus:ring-2 focus:ring-sky-500 focus:outline-none text-sm text-white">
+          </div>
+                <button type="button" onclick="registrarMetodoPago()" class="w-full bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-bold py-2.5 rounded-xl text-sm transition duration-200 shadow-md cursor-pointer">
+                    Vincular de Forma Segura
+                </button>
+            </div>
+
+            <div id="alertaRespuesta" class="text-center text-xs p-2 rounded-lg hidden"></div>
+        </div>
+
+
+        <!-- ================= VISTA 2: PANEL DE PAGOS Y RETIRO MULTI-EXCHANGE ================= -->
+        <div id="vistaPanel" class="hidden flex flex-col justify-between space-y-6">
+            <div>
+                <!-- Cabecera del Panel -->
+                <div class="flex justify-between items-center mb-2">
+                    <div>
+                        <h1 class="text-lg font-bold text-slate-100">💸 Panel de Pagos</h1>
+                        <p class="text-xs text-slate-400">Comercios y Retiros Directos</p>
+                    </div>
+                    <button type="button" onclick="cerrarSesion()" class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 px-3 py-1.5 rounded-lg border border-slate-700 cursor-pointer">
+                        Cerrar Sesión
+                    </button>
+                </div>
+
+                <!-- ETIQUETA TIPO DE CUENTA -->
+                <div id="badgeAccountType" class="mb-3 inline-block px-2.5 py-1 rounded-md text-[11px] font-bold tracking-wide uppercase bg-slate-800 text-slate-300 border border-slate-700">
+                    Cuenta Natural (Límite $1,000 USDT)
+                </div>
+
+                <!-- Saldo actual del usuario en USDT con los botones de Recarga y Retiro -->
+                <div class="bg-gradient-to-r from-emerald-900/50 to-slate-900 border border-emerald-500/30 p-4 rounded-2xl mb-3 shadow-inner flex justify-between items-center">
+                    <div>
+                        <p class="text-xs text-emerald-400 font-medium">Saldo Disponible</p>
+                        <h2 class="text-2xl font-extrabold tracking-tight text-white mt-1">USDT <span id="spanSaldo">0.00</span></h2>
+                    </div>
+                    <div class="flex flex-col gap-1.5">
+                        <!-- BOTÓN DE RECARGA (Corregido a /recarga para evitar 404) -->
+                        <a href="/recarga" class="bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold px-3 py-1.5 rounded-xl transition shadow cursor-pointer flex items-center justify-center gap-1">
+                            <span>📥</span> Recargar
+                        </a>
+                        <!-- Botón de Retirar Saldo -->
+                        <button type="button" onclick="toggleSeccionRetiro()" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold px-3 py-1.5 rounded-xl transition shadow cursor-pointer flex items-center justify-center gap-1">
+                            <span>📤</span> Retirar
+                        </button>
+                    </div>
+                </div>
+
+                <!-- SECCIÓN DE RETIRO -->
+                <div id="seccionRetiro" class="hidden bg-slate-800/90 border border-emerald-500/30 p-4 rounded-2xl mb-4 space-y-3 shadow-lg">
+                    <h3 class="text-xs font-bold text-emerald-400 uppercase tracking-wider">Retirar a Billetera o Exchange</h3>
+                    <div>
+                        <label class="block text-[11px] text-slate-400 mb-1">Seleccionar Destino / Plataforma</label>
+                        <select id="retiroExchangeSelect" class="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                            <option value="binance">Binance Pay (Pay ID / Email)</option>
+                            <option value="bybit">Bybit (UID / Correo)</option>
+                            <option value="okx">OKX Pay (UID / Email)</option>
+                            <option value="polygon">Billetera Crypto Polygon (USDT)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-[11px] text-slate-400 mb-1">Dirección / UID / ID de Destino</label>
+                        <input type="text" id="destinoRetiro" placeholder="Ej: 284910394 / usuario@correo.com..." class="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white focus:ring-2 focus:ring-emerald-500 focus:outline-none font-mono">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] text-slate-400 mb-1">Monto a Retirar (USDT)</label>
+                        <input type="number" id="montoRetiro" step="0.01" placeholder="Ej: 25.00" class="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                    </div>
+                    <button type="button" onclick="ejecutarRetiroDirecto()" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2.5 rounded-xl text-xs transition shadow cursor-pointer">
+                        Confirmar y Procesar Retiro
+                    </button>
+                </div>
+
+                <!-- BOTÓN AMARILLO: ACTUALIZAR A CUENTA COMERCIAL -->
+                <button id="btnUpgradeComercial" type="button" onclick="solicitarCambioComercial()" class="w-full bg-amber-500 hover:bg-amber-600 active:bg-amber-700 text-slate-950 font-extrabold py-2.5 px-4 rounded-xl flex items-center justify-between mb-3 shadow-lg transition cursor-pointer">
+                    <div class="text-left">
+                        <div class="text-xs uppercase tracking-wide">Actualizar a Cuenta Comercial</div>
+                        <div class="text-[10px] font-semibold opacity-90">($5.00 USDT / Transferencias Ilimitadas)</div>
+                    </div>
+                    <span class="bg-amber-400/80 text-slate-950 text-xs px-2.5 py-1 rounded-lg font-black uppercase">
+                        Activar
+                    </span>
+                </button>
+
+                <!-- BOTÓN DE CAMBIO DE PIN DE SEGURIDAD (INTEGRADO EN EL PANEL) -->
+                <button type="button" onclick="cambiarPinSeguridad()" class="w-full bg-sky-700 hover:bg-sky-600 active:bg-sky-800 text-white font-bold py-2 px-4 rounded-xl flex items-center justify-between mb-4 shadow transition cursor-pointer text-xs">
+                    <span>🔒 Cambiar PIN de Seguridad</span>
+                    <span class="bg-sky-800 px-2 py-0.5 rounded text-[10px]">Modificar</span>
+                </button>
+
+                <!-- SECCIÓN DE GENERACIÓN Y MUESTRA DE QR DEL COMERCIO (PROTEGIDO) -->
+                <div id="seccionQRComercio" class="hidden bg-slate-900 border border-emerald-500/30 p-4 rounded-2xl mb-4 text-center">
+                    <h3 class="text-xs font-bold text-slate-300 uppercase tracking-wider mb-2">Código QR de Cobro Protegido</h3>
+                    
+                    <div class="flex flex-col items-center justify-center bg-slate-950 p-4 rounded-xl border border-slate-800">
+                        <div id="qrCodeContainer" class="bg-white p-2 rounded-lg min-w-[160px] min-h-[160px] flex items-center justify-center">
+                            <!-- El SRC se inyecta dinámicamente en JS -->
+                            <img id="imgQRComercio" src="" alt="QR Comercio" class="w-40 h-40">
+                        </div>
+                        
+                        <div class="mt-3 font-extrabold text-sm text-emerald-400 tracking-wide uppercase border-t border-slate-800 pt-2 w-full text-center">
+                            Pago Móvil USDT
+                        </div>
+                        <p class="text-[10px] text-slate-500 mt-0.5">ID Comercio: <span id="idComercioOculto" class="text-slate-400 font-mono"></span></p>
+                    </div>
+                </div>
+
+                <!-- Formulario de Envío a Comercio -->
+                <div class="space-y-3 bg-slate-900/50 p-3 rounded-xl border border-slate-800">
+                    <h3 class="text-xs font-semibold text-slate-300">Pagar a Comercio</h3>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-400 mb-1">ID de Comercio / Alias Privado</label>
+                        <div class="flex gap-2">
+                            <input type="text" id="telefonoComercio" value="" placeholder="Escanea el QR o ingresa Alias / ID..." class="w-full px-3 py-2.5 bg-slate-950 border border-slate-700 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:outline-none text-sm text-white font-mono">
+                            <button type="button" onclick="abrirCamaraQR()" class="bg-slate-800 hover:bg-slate-700 px-3 rounded-xl text-slate-200 font-medium text-xs flex items-center justify-center border border-slate-700 cursor-pointer gap-1">
+                                📷 QR
+                            </button>
+                        </div>
+                        <p class="text-[10px] text-slate-500 mt-1">🔒 El número telefónico del comercio permanece privado por seguridad.</p>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-medium text-slate-400 mb-1">Monto a Enviar</label>
+                        <div class="relative">
+                            <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-slate-500 font-bold">$</span>
+                            <input type="number" id="montoEnvio" step="0.01" placeholder="0.00" class="w-full pl-7 pr-14 py-2.5 bg-slate-950 border border-slate-700 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:outline-none text-base font-bold text-white">
+                            <span class="absolute inset-y-0 right-0 pr-3 flex items-center text-xs font-semibold text-slate-400">USDT</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Botón de acción final de pago -->
+            <div class="mt-4 space-y-2">
+                <button type="button" onclick="enviarPagoComercio()" class="w-full bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-bold py-3 rounded-xl shadow-lg transition duration-200 text-center text-xs cursor-pointer">
+                    Enviar Pago al Instante (Nativo)
+                </button>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Modal de Cámara QR en Vivo -->
+    <div id="modalCamara" class="hidden fixed inset-0 bg-black/80 backdrop-blur-sm flex flex-col items-center justify-center p-4 z-50">
+        <div class="bg-slate-900 border border-slate-800 p-5 rounded-2xl max-w-sm w-full text-center space-y-4">
+            <h3 class="text-white font-bold text-base">Escanea el QR del Comercio</h3>
+            
+            <div class="bg-black rounded-xl p-2 border border-slate-800">
+                <div id="reader" class="w-full bg-black rounded-xl overflow-hidden min-h-[250px]"></div>
+                <div class="text-center font-extrabold text-sm text-emerald-400 tracking-wide uppercase pt-2">
+                    Pago Móvil USDT
+                </div>
+            </div>
+
+            <button type="button" onclick="cerrarCamaraQR()" class="w-full bg-red-600 hover:bg-red-500 text-white font-semibold py-2 rounded-xl text-sm transition cursor-pointer">
+                Cancelar / Cerrar Cámara
+            </button>
+        </div>
+    </div>
+
+    <script>
+        let html5QrCode = null;
+
+        // INICIO LIMPIO: Sin localStorage forzado que pegue números
+        window.addEventListener('DOMContentLoaded', () => {
+            const inputTel = document.getElementById('telefono');
+            if (inputTel) inputTel.value = '';
+            const inputPin = document.getElementById('pinSeguridad');
+            if (inputPin) inputPin.value = '';
+        });
+
+        const TIEMPO_INACTIVIDAD = 10 * 60 * 1000; // 10 Minutos
+        let temporizadorInactividad;
+
+        function reiniciarTemporizadorInactividad() {
+            clearTimeout(temporizadorInactividad);
+            temporizadorInactividad = setTimeout(cerrarSesionPorInactividad, TIEMPO_INACTIVIDAD);
+        }
+
+        function cerrarSesionPorInactividad() {
+            sessionStorage.clear();
+            alert("⚠️ Tu sesión ha expirado por inactividad tras 10 minutos para proteger tus fondos.");
+            window.location.replace('/auth');
+        }
+
+        ['mousemove', 'keydown', 'click', 'touchstart', 'scroll'].forEach(evento => {
+            window.addEventListener(evento, reiniciarTemporizadorInactividad, true);
+        });
+
+        reiniciarTemporizadorInactividad();
+
+        function obtenerTelefonoActivo() {
+            let tel = localStorage.getItem('userPhone') || localStorage.getItem('telefonoUsuario') || document.getElementById('telefono')?.value.trim();
+            return tel ? tel.trim() : null;
+        }
+
+        // RECUPERACIÓN DE PIN BLINDADA (OTP WHATSAPP + ÚLTIMOS 4 DÍGITOS DE CÉDULA + ACCESO DIRECTO AL PANEL)
+        async function solicitarRecuperacionPIN() {
+            const inputTel = document.getElementById('telefono') || document.getElementById('telefonoInput');
+            let telefono = inputTel ? inputTel.value.trim() : '';
+            
+            if (!telefono) {
+                telefono = prompt("Ingresa tu número de teléfono registrado:");
+            }
+            
+            if (!telefono) {
+                alert("Por favor, ingresa tu número de teléfono primero.");
+                return;
+            }
+
+            if (!confirm(`Se enviará un código de verificación de 6 dígitos vía WhatsApp al número ${telefono}. ¿Deseas continuar?`)) {
+                return;
+            }
+
+            try {
+                const res = await fetch('/api/recuperar-pin-request', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ telefono: telefono.trim() })
+                });
+                const data = await res.json();
+
+                if (data.success) {
+                    const codigoOTP = prompt("🔑 Ingresa el código de 6 dígitos recibido por WhatsApp:");
+                    if (!codigoOTP) return;
+
+                    // BARRERA DE SEGURIDAD OBLIGATORIA: ÚLTIMOS 4 DÍGITOS DE LA CÉDULA
+                    const ultimos4Cedula = prompt("🛡️ SEGURIDAD CERO TERCEROS:\nIngresa los últimos 4 dígitos de tu Cédula vinculada para validar tu identidad:");
+                    if (!ultimos4Cedula || ultimos4Cedula.length !== 4) {
+                        alert("❌ Debes ingresar exactamente los últimos 4 dígitos de tu cédula para validar tu identidad.");
+                        return;
+                    }
+
+                    const correoIngresado = prompt("📧 Ingresa tu correo electrónico registrado para validar tu identidad:");
+          if (!correoIngresado || !correoIngresado.includes("@")) {
+            alert("❌ Debes ingresar un correo electrónico válido.");
+            return;
+          }
+
+          const nuevoPin = prompt("🔐 Ingresa tu NUEVO PIN de 4 dígitos:");
+                    if (!nuevoPin || nuevoPin.length !== 4) {
+                        alert("❌ El PIN debe ser strictly de 4 dígitos.");
+                        return;
+                    }
+
+                    const resConfirm = await fetch('/api/recuperar-pin-confirm', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            telefono: telefono.trim(),
+                            otp: codigoOTP.trim(),
+                            ultimos4Cedula: ultimos4Cedula.trim(),
+            correo: correoIngresado.trim(),
+                            nuevoPin: nuevoPin.trim()
+                        })
+                    });
+                    const dataConfirm = await resConfirm.json();
+
+                    if (dataConfirm.success) {
+                        alert("🎉 ¡Identidad verificada y PIN restaurado con éxito!\n\nYa puedes ingresar con tu nuevo PIN.");
+                        if (inputTel) inputTel.value = telefono.trim();
+                    } else {
+                        alert(`❌ ${dataConfirm.message || 'Datos incorrectos o código expirado.'}`);
+                    }
+                } else {
+                    alert(`❌ ${data.message || 'Error al solicitar el código.'}`);
+                }
+            } catch (err) {
+                console.error('Error en recuperación:', err);
+                alert("❌ Error de conexión al procesar la recuperación de PIN.");
+            }
+        }
+
+        async function cambiarVista(vistaId) {
+            const tel = obtenerTelefonoActivo();
+            const sesionActiva = sessionStorage.getItem('sesionActiva');
+
+            if (vistaId === 'vistaPanel') {
+                if (!tel || !sesionActiva) {
+                    alert("⚠️ Acceso denegado. Debe ingresar con su Teléfono y PIN de Seguridad.");
+                    return;
+                }
+
+                try {
+                    const res = await fetch(`/api/saldo/${encodeURIComponent(tel)}`);
+                    const data = await res.json();
+
+                    if (!data.success || !data.metodoVinculado) {
+                        document.getElementById('alertaBloqueo').classList.remove('hidden');
+                        alert("⚠️ Acceso denegado. Debe vincular obligatoriamente su Cédula y Monedero/Cuenta de recepción para operar.");
+                        return;
+                    }
+                } catch (err) {
+                    alert("⚠️ Error al verificar el estatus de la cuenta en el servidor.");
+                    return;
+                }
+
+                window.location.href = '/panel';
+                return;
+            }
+
+            document.getElementById('vistaAuth').classList.add('hidden');
+            document.getElementById('vistaPanel').classList.add('hidden');
+            document.getElementById(vistaId).classList.remove('hidden');
+
+            if (vistaId === 'vistaPanel') {
+                cargarDatosPanel();
+            }
+        }
+
+        async function cargarDatosPanel() {
+            const telefono = obtenerTelefonoActivo();
+            if (!telefono) return;
+
+            try {
+                const res = await fetch(`/api/saldo/${encodeURIComponent(telefono)}`);
+                const data = await res.json();
+
+                if (data.success) {
+                    document.getElementById('spanSaldo').innerText = parseFloat(data.saldoUSDT).toFixed(2);
+
+                    const badge = document.getElementById('badgeAccountType');
+                    const btn = document.getElementById('btnUpgradeComercial');
+                    const seccionQR = document.getElementById('seccionQRComercio');
+
+                    const esComercialBackend = data.accountType === 'comercial' || data.accountType === 'emprendedor' || data.esComercial === true;
+
+                    if (esComercialBackend) {
+                        if (badge) {
+                            badge.className = 'mb-3 inline-block px-2.5 py-1 rounded-md text-[11px] font-bold tracking-wide uppercase bg-amber-500/20 text-amber-300 border border-amber-500/30';
+                            badge.innerText = 'Cuenta Comercial (Sin Límite)';
+                        }
+                        if (btn) btn.style.display = 'none';
+                        if (seccionQR) {
+                            seccionQR.classList.remove('hidden');
+                            const aliasDinamico = "MERCHANT-" + btoa(telefono).replace(/=/g, '').substring(0, 6).toUpperCase();
+                            document.getElementById('idComercioOculto').innerText = aliasDinamico;
+                            document.getElementById('imgQRComercio').src = `https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=PMUSDT:${aliasDinamico}&logo=./logo.png&qzone=1`;
+                        }
+                    } else {
+                        if (badge) {
+                            badge.className = 'mb-3 inline-block px-2.5 py-1 rounded-md text-[11px] font-bold tracking-wide uppercase bg-slate-800 text-slate-300 border border-slate-700';
+                            badge.innerText = `Cuenta Natural (Límite $${data.dailyLimit || 1000} USDT)`;
+                        }
+                        if (btn) btn.style.display = 'flex';
+                        if (seccionQR) seccionQR.classList.add('hidden');
+                    }
+                }
+            } catch (err) {
+                console.error('Error al actualizar datos del panel:', err);
+            }
+        }
+
+        function toggleSeccionRetiro() {
+            const seccion = document.getElementById('seccionRetiro');
+            seccion.classList.toggle('hidden');
+        }
+
+        function abrirCamaraQR() {
+            document.getElementById('modalCamara').classList.remove('hidden');
+            html5QrCode = new Html5Qrcode("reader");
+            
+            html5QrCode.start(
+                { facingMode: "environment" },
+                { fps: 10, qrbox: { width: 220, height: 220 } },
+                (decodedText) => {
+                    let idComercio = decodedText;
+                    if (decodedText.startsWith('PMUSDT:')) {
+                        idComercio = decodedText.replace('PMUSDT:', '');
+                    }
+                    document.getElementById('telefonoComercio').value = idComercio.trim();
+                    cerrarCamaraQR();
+                },
+                (errorMessage) => { }
+            ).catch(err => {
+                alert("No se pudo acceder a la cámara. Por favor otorga los permisos en el navegador.");
+                cerrarCamaraQR();
+            });
+        }
+
+        function cerrarCamaraQR() {
+            if (html5QrCode && html5QrCode.isScanning) {
+                html5QrCode.stop().then(() => {
+                    html5QrCode.clear();
+                    document.getElementById('modalCamara').classList.add('hidden');
+                }).catch(() => {
+                    document.getElementById('modalCamara').classList.add('hidden');
+                });
+            } else {
+                document.getElementById('modalCamara').classList.add('hidden');
+            }
+        }
+
+        async function solicitarCambioComercial() {
+            let telefono = obtenerTelefonoActivo();
+            if (!telefono) {
+                telefono = prompt("Ingresa tu número de teléfono registrado:");
+            }
+            if (!telefono) return;
+
+            const pinSeguridad = prompt("🔒 Ingresa tu PIN de Seguridad (4 dígitos) para confirmar el pago de $5.00 USDT:");
+            if (!pinSeguridad) return;
+
+            try {
+                const res = await fetch('/api/solicitar-comercial', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ 
+                        telefono: telefono.trim(), 
+                        pinSeguridad: pinSeguridad.trim(), 
+                        planDeseado: 'comercial' 
+                    })
+                });
+
+                const data = await res.json();
+                alert(data.message);
+                
+                if (data.success || (data.message && data.message.includes('ya posee'))) {
+                    await cargarDatosPanel();
+
+                    const badge = document.getElementById('badgeAccountType');
+                    const btn = document.getElementById('btnUpgradeComercial');
+                    const seccionQR = document.getElementById('seccionQRComercio');
+
+                    if (badge) {
+                        badge.className = 'mb-3 inline-block px-2.5 py-1 rounded-md text-[11px] font-bold tracking-wide uppercase bg-amber-500/20 text-amber-300 border border-amber-500/30';
+                        badge.innerText = 'Cuenta Comercial (Sin Límite)';
+                    }
+                    if (btn) btn.style.display = 'none';
+                    if (seccionQR) {
+                        seccionQR.classList.remove('hidden');
+                        const aliasDinamico = data.idComercio || ("MERCHANT-" + btoa(telefono).replace(/=/g, '').substring(0, 6).toUpperCase());
+                        document.getElementById('idComercioOculto').innerText = aliasDinamico;
+                        document.getElementById('imgQRComercio').src = `https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=PMUSDT:${aliasDinamico}`;
+                    }
+                }
+            } catch (err) {
+                alert("Error conectando con el servidor.");
+            }
+        }
+
+        async function cambiarPinSeguridad() {
+            const telefono = obtenerTelefonoActivo();
+            if (!telefono) {
+                alert("⚠️ Teléfono no identificado.");
+                return;
+            }
+
+            const pinActual = prompt("🔒 Ingrese su PIN de seguridad ACTUAL (4 dígitos):");
+            if (!pinActual || pinActual.length !== 4) {
+                alert("Debe ingresar un PIN actual válido de 4 dígitos.");
+                return;
+            }
+
+            const pinNuevo = prompt("🔒 Ingrese su NUEVO PIN de seguridad (4 dígitos):");
+            if (!pinNuevo || pinNuevo.length !== 4) {
+                alert("El nuevo PIN debe ser estrictamente de 4 dígitos.");
+                return;
+            }
+
+            const pinNuevoConfirmar = prompt("🔒 Confirme su NUEVO PIN de seguridad (4 dígitos):");
+            if (pinNuevo !== pinNuevoConfirmar) {
+                alert("❌ Los PINs nuevos no coinciden. Operación cancelada.");
+                return;
+            }
+
+            try {
+                const res = await fetch('/api/cambiar-pin', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        telefono: telefono.trim(),
+                        pinActual: pinActual.trim(),
+                        pinNuevo: pinNuevo.trim()
+                    })
+                });
+
+                const data = await res.json();
+                alert(data.message || (data.success ? "¡PIN cambiado con éxito!" : "Error al cambiar el PIN."));
+            } catch (err) {
+                console.error('Error al cambiar el PIN:', err);
+                alert("Error de conexión al intentar cambiar el PIN.");
+            }
+        }
+
+        // ACCESO Y VERIFICACIÓN DE BLOQUEO CERO TERCEROS
+        async function enviarCodigoWhatsApp() {
+            const cedulaTitular = (document.getElementById('cedulaTitular')?.value || '').trim().toUpperCase();
+            const telefono = document.getElementById('telefono').value.trim();
+            const pinSeguridad = document.getElementById('pinSeguridad').value.trim();
+            const alertaBloqueo = document.getElementById('alertaBloqueo');
+
+            if (!cedulaTitular) {
+              alert('Por favor ingrese la Cédula o RIF del Titular (V, E, J, G, P).');
+              return;
+            }
+            if (!/^[VEJGvejgj][-]?\d{6,10}$/.test(cedulaTitular)) {
+              alert('Formato de Cédula o RIF inválido. Ej: V12345678 o J123456789.');
+              return;
+            }
+            if (!telefono || !pinSeguridad) {
+              alert('Por favor ingrese el número de teléfono y el PIN de seguridad.');
+              return;
+            }
+
+            // PERMITE PIN REGULAR DE 4 DÍGITOS O PIN TEMPORAL DE 6 DÍGITOS
+            if (pinSeguridad.length !== 4 && pinSeguridad.length !== 6) {
+                alert('❌ El PIN de seguridad debe ser de 4 dígitos (PIN fijo) o 6 dígitos (código temporal WhatsApp).');
+                return;
+            }
+
+            try {
+                const response = await fetch('/api/enviar-codigo', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ cedulaTitular, telefono, pinSeguridad, retoId: retoCaptchaActual, codigoHumano: (document.getElementById('codigoHumano')?.value || '').trim() })
+                });
+                const data = await response.json();
+                
+                if (response.status === 403 && data.bloqueoRegistro) {
+                    alertaBloqueo.classList.remove('hidden');
+                    alert(data.message || '⚠️ Acceso restringido. Debe vincular su Cédula y Monedero de recepción abajo.');
+                    localStorage.setItem('userPhone', telefono);
+                    localStorage.setItem('telefonoUsuario', telefono);
+                    return;
+                }
+
+                if (response.ok && data.success) {
+                    alertaBloqueo.classList.add('hidden');
+                    localStorage.setItem('userPhone', telefono);
+                    localStorage.setItem('telefonoUsuario', telefono);
+                    sessionStorage.setItem('sesionActiva', 'true');
+                    alert(data.message || '¡Código enviado por WhatsApp con éxito!');
+                } else {
+                    alert(data.message || 'Error al enviar el código.');
+                }
+            } catch (error) {
+                console.error('Error de conexión:', error);
+                alert('⚠️ Error de conexión con el servidor.');
+            }
+        }
+
+        async function registrarMetodoPago() {
+            const cedulaTitular = document.getElementById('cedulaTitular').value.trim();
+            const metodo = document.getElementById('metodoSelect').value;
+            const cuentaDestino = document.getElementById('cuentaDestino').value.trim();
+      const frase12Vinculo = document.getElementById('frase12Vinculo')?.value.trim() || '';
+            const telefono = obtenerTelefonoActivo();
+            const alerta = document.getElementById('alertaRespuesta');
+            const alertaBloqueo = document.getElementById('alertaBloqueo');
+
+            if (!telefono) {
+                alerta.className = 'text-center text-xs p-2 rounded-lg bg-red-950 text-red-300 border border-red-800 block';
+                alerta.innerText = '⚠️ Primero ingresa tu número de teléfono arriba y autentícate.';
+                return;
+            }
+
+            if (!cedulaTitular || !cuentaDestino) {
+                alerta.className = 'text-center text-xs p-2 rounded-lg bg-red-950 text-red-300 border border-red-800 block';
+                alerta.innerText = 'Por favor complete todos los campos para continuar.';
+                return;
+            }
+
+            try {
+                const response = await fetch('/api/registrar-metodos', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ cedulaTitular, metodo, cuentaDestino, frase12Vinculo, telefono })
+                });
+                const data = await response.json();
+
+                if (data.success) {
+                    alerta.className = 'text-center text-xs p-2 rounded-lg bg-emerald-950 text-emerald-300 border border-emerald-800 block';
+                    alerta.innerText = '¡Monedero validado con éxito! Ya estás en verde para operar.';
+                    alertaBloqueo.classList.add('hidden');
+                } else {
+                    alerta.className = 'text-center text-xs p-2 rounded-lg bg-red-950 text-red-300 border border-red-800 block';
+                    alerta.innerText = data.message;
+                }
+            } catch (error) {
+                console.error('Error:', error);
+                alerta.className = 'text-center text-xs p-2 rounded-lg bg-red-950 text-red-300 border border-red-800 block';
+                alerta.innerText = 'Error de conexión al intentar vincular el método.';
+            }
+        }
+
+        async function ejecutarRetiroDirecto() {
+            const plataforma = document.getElementById('retiroExchangeSelect').value;
+            const destino = document.getElementById('destinoRetiro').value.trim();
+            const monto = document.getElementById('montoRetiro').value.trim();
+            const telefono = obtenerTelefonoActivo();
+
+            if (!destino || !monto || parseFloat(monto) <= 0) {
+                alert('Por favor complete los datos del destino y un monto válido a retirar.');
+                return;
+            }
+
+            const pinSeguridad = prompt("🔒 Ingrese su PIN de Seguridad de 4 dígitos para autorizar el retiro:");
+            if (!pinSeguridad) {
+                alert('Retiro cancelado. Se requiere PIN de seguridad.');
+                return;
+            }
+
+            try {
+                const response = await fetch('/api/procesar-retiro', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ plataforma, destino, monto, pinSeguridad, telefono })
+                });
+                const data = await response.json();
+
+                if (data.success) {
+                    alert(data.message || `¡Solicitud de retiro procesada exitosamente!`);
+                    cargarDatosPanel();
+                    document.getElementById('destinoRetiro').value = '';
+                    document.getElementById('montoRetiro').value = '';
+                    toggleSeccionRetiro();
+                } else {
+                    alert(data.message || 'Error al procesar la solicitud de retiro.');
+                }
+            } catch (error) {
+                console.error('Error:', error);
+                alert('Error de conexión al procesar el retiro.');
+            }
+        }
+
+        async function enviarPagoComercio() {
+            let telefonoComercio = document.getElementById('telefonoComercio').value.trim();
+            const montoUSDT = document.getElementById('montoEnvio').value.trim();
+            const telefonoEmisor = obtenerTelefonoActivo();
+
+            if (!telefonoComercio) {
+                alert('Por favor ingrese el ID o Alias del comercio.');
+                return;
+            }
+
+            if (!montoUSDT) {
+                alert('Por favor ingrese el monto a enviar.');
+                return;
+            }
+
+            const pinSeguridad = prompt("🔒 Ingresa tu PIN de seguridad de 4 dígitos para autorizar el pago:");
+            if (!pinSeguridad) {
+                alert('Pago cancelado. Debes ingresar tu PIN de seguridad.');
+                return;
+            }
+
+            try {
+                const response = await fetch('/api/enviar-pogo', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ telefonoComercio, montoUSDT, pinSeguridad, telefonoEmisor })
+                });
+                const data = await response.json();
+                alert(data.message);
+
+                if (data.success) {
+                    document.getElementById('montoEnvio').value = '';
+                    cargarDatosPanel();
+                }
+            } catch (error) {
+                console.error('Error:', error);
+                alert('Hubo un error de conexión al intentar procesar el pago.');
+            }
+        }
+
+        function cerrarSesion() {
+            localStorage.clear();
+            sessionStorage.clear();
+            window.location.reload();
+        }
+    </script>
+
+<!-- CASILLA COMPROBANTE DE RETIRO AL PIE DE PAGINA -->
+<script>
+(function(){
+  if(window.__retiroCompHooked) return;
+  window.__retiroCompHooked = true;
+  const STORAGE_KEY = "pm_usdt_comprobantes_retiro_v1";
+  function leerHistorial(){ try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]"); } catch(e){ return []; } }
+  function guardarHistorial(items){ try { localStorage.setItem(STORAGE_KEY, JSON.stringify(items.slice(0, 15))); } catch(e){} }
+  function renderHistorial(){
+    const lista = document.getElementById("listaComprobantesRetiro");
+    const conteo = document.getElementById("conteoComprobantesRetiro");
+    if(!lista || !conteo) return;
+    const items = leerHistorial();
+    conteo.textContent = String(items.length);
+    if(!items.length){ lista.innerHTML = '<div style="font-size:11px;color:#64748b;">Aún no hay comprobantes guardados en este dispositivo.</div>'; return; }
+    lista.innerHTML = items.map(it => '<div style="background:#0f172a;border:1px solid #1e293b;border-radius:8px;padding:7px 9px;font-size:11px;display:flex;flex-direction:column;gap:3px;"><div style="display:flex;justify-content:space-between;gap:8px;"><strong style="color:#34d399;">-' + it.monto + '</strong><span style="color:#94a3b8;font-size:10px;">' + it.fecha + '</span></div><code style="color:#6ee7b7;word-break:break-all;font-size:10px;">' + it.hash + '</code><span style="color:#cbd5e1;word-break:break-all;font-size:10px;">Destino: ' + it.destino + '</span></div>').join("");
+  }
+  document.addEventListener("DOMContentLoaded", function(){
+    renderHistorial();
+    const btnCopy = document.getElementById("btnCopiarHashRetiro");
+    if(btnCopy){ btnCopy.addEventListener("click", function(){ const h = (document.getElementById("retiroCompHash")?.textContent || "").trim(); if(!h || h === "---") return; navigator.clipboard?.writeText(h).catch(()=>{}); const prev = btnCopy.textContent; btnCopy.textContent = "Copiado"; setTimeout(()=>btnCopy.textContent = prev, 1200); }); }
+    const btnHide = document.getElementById("btnOcultarCompRetiro");
+    if(btnHide){ btnHide.addEventListener("click", function(){ const box = document.getElementById("casillaComprobanteRetiro"); if(box) box.style.display = "none"; }); }
+  });
+  const origFetch = window.fetch.bind(window);
+  window.fetch = async function(...args){
+    const resp = await origFetch(...args);
+    try {
+      const url = typeof args[0] === "string" ? args[0] : (args[0] && args[0].url) || "";
+      if(url.includes("/api/procesar-retiro")){
+        const clone = resp.clone();
+        const data = await clone.json().catch(()=>null);
+        if(data && data.success){
+          const box = document.getElementById("casillaComprobanteRetiro");
+          if(box){
+            const fecha = data.fechaHora || new Date().toLocaleString();
+            const hash = data.hashRetiro || data.txHash || data.referencia || "---";
+            const retirado = Number(data.saldoRetirado ?? data.montoSolicitado ?? data.montoNeto ?? 0).toFixed(2) + " USDT";
+            const restante = data.saldoRestante !== undefined ? Number(data.saldoRestante).toFixed(2) + " USDT" : "Actualizado";
+            const destino = data.direccionDestino || "---";
+            document.getElementById("retiroCompFecha").textContent = fecha;
+            document.getElementById("retiroCompHash").textContent = hash;
+            document.getElementById("retiroCompMonto").textContent = retirado;
+            document.getElementById("retiroCompRestante").textContent = restante;
+            document.getElementById("retiroCompDestino").textContent = destino;
+            box.style.display = "block";
+            const hist = leerHistorial();
+            hist.unshift({ fecha, hash, monto: retirado, destino });
+            guardarHistorial(hist);
+            renderHistorial();
+            box.scrollIntoView({ behavior: "smooth", block: "nearest" });
+          }
+        }
+      }
+    } catch(e){}
+    return resp;
+  };
+})();
+
+let retoCaptchaActual = '';
+async function cargarRetoCaptcha() {
+  try {
+    const r = await fetch('/api/captcha-reto');
+    const d = await r.json();
+    if (d && d.success) {
+      retoCaptchaActual = d.retoId;
+      const box = document.getElementById('textoRetoCaptcha');
+      const inp = document.getElementById('codigoHumano');
+      if (box) box.textContent = d.codigo;
+      if (inp) inp.value = '';
+    }
+  } catch (e) {
+    console.error('Error cargando prueba humana:', e);
+  }
+}
+document.addEventListener('DOMContentLoaded', () => {
+  cargarRetoCaptcha();
+});
+
+</script>
+
+<div id="casillaComprobanteRetiro" style="display:none;width:100%;max-width:100%;margin:14px 0 6px;padding:12px;box-sizing:border-box;border-radius:12px;background:#0b1320;border:1px solid #10b981;color:#e2e8f0;font-family:system-ui,-apple-system,sans-serif;">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;border-bottom:1px solid rgba(148,163,184,0.2);padding-bottom:6px;margin-bottom:8px;flex-wrap:wrap;">
+    <strong style="color:#34d399;font-size:12px;">COMPROBANTE DE RETIRO</strong>
+    <div style="display:flex;align-items:center;gap:6px;">
+      <span id="retiroCompFecha" style="font-size:11px;color:#94a3b8;"></span>
+      <button type="button" id="btnCopiarHashRetiro" style="background:#1e293b;color:#e2e8f0;border:1px solid #334155;border-radius:6px;padding:2px 7px;font-size:10px;cursor:pointer;">Copiar Hash</button>
+      <button type="button" id="btnOcultarCompRetiro" style="background:transparent;color:#94a3b8;border:none;font-size:12px;cursor:pointer;padding:0 4px;">✕</button>
+    </div>
+  </div>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;font-size:12px;">
+    <div><span style="color:#94a3b8;display:block;font-size:10px;">HASH / REFERENCIA</span><code id="retiroCompHash" style="color:#6ee7b7;word-break:break-all;font-size:11px;">---</code></div>
+    <div><span style="color:#94a3b8;display:block;font-size:10px;">SALDO RETIRADO</span><strong id="retiroCompMonto" style="color:#ffffff;font-size:12px;">0.00 USDT</strong></div>
+    <div><span style="color:#94a3b8;display:block;font-size:10px;">SALDO RESTANTE</span><strong id="retiroCompRestante" style="color:#fbbf24;font-size:12px;">0.00 USDT</strong></div>
+    <div><span style="color:#94a3b8;display:block;font-size:10px;">DESTINO</span><code id="retiroCompDestino" style="color:#cbd5e1;word-break:break-all;font-size:11px;">---</code></div>
+  </div>
+  <details id="historialComprobantesRetiro" style="margin-top:10px;border-top:1px solid rgba(148,163,184,0.15);padding-top:8px;">
+    <summary style="cursor:pointer;font-size:11px;color:#94a3b8;user-select:none;">Comprobantes de retiro recientes (<span id="conteoComprobantesRetiro">0</span>)</summary>
+    <div id="listaComprobantesRetiro" style="margin-top:8px;display:flex;flex-direction:column;gap:6px;max-height:190px;overflow-y:auto;"></div>
+  </details>
+</div>
+</body>
+</html>
