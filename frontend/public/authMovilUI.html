@@ -52,9 +52,7 @@
             </div>
 
             <!-- ALERTA DE BLOQUEO DINÁMICA -->
-            <div id="alertaBloqueo" class="hidden bg-amber-950/80 border border-amber-600/50 p-3 rounded-xl text-amber-300 text-xs text-center leading-relaxed">
-                ⚠️ <strong>Cuenta incompleta:</strong> Debe completar obligatoriamente la sección <em>"Vincular Método"</em> en la parte inferior para habilitar su acceso.
-            </div>
+            
 
             <div class="bg-slate-800/50 p-4 rounded-2xl border border-slate-700/50 space-y-2">
   <div>
@@ -87,10 +85,10 @@
               </button>
             </div>
             <div class="flex items-center gap-2">
-              <div id="textoRetoCaptcha" class="px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 font-mono text-sm font-bold tracking-widest text-amber-300 select-none">
+              <div id="textoRetoCaptcha" class="shrink-0 px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 font-mono text-sm font-bold tracking-widest text-amber-300 select-none">
                 -----
               </div>
-              <input type="text" id="codigoHumano" maxlength="6" autocomplete="off" placeholder="Escribe el código" class="flex-1 px-3 py-2 bg-slate-950 border border-slate-700 rounded-lg focus:ring-2 focus:ring-sky-500 focus:outline-none text-sm text-white uppercase font-mono">
+              <input type="text" id="codigoHumano" maxlength="6" autocomplete="off" placeholder="Escribe el código" class="flex-1 min-w-0 w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-lg focus:ring-2 focus:ring-sky-500 focus:outline-none text-sm text-white uppercase font-mono">
             </div>
           </div>
           <div class="mt-3">
@@ -99,7 +97,7 @@ Ingresar con PIN de Seguridad
                 </button>
             </div>
 
-            <button type="button" onclick="cambiarVista('vistaPanel')" class="w-full bg-slate-800 hover:bg-slate-700 active:bg-slate-900 text-slate-300 text-xs py-2.5 rounded-xl transition font-medium border border-slate-700 cursor-pointer">
+            <button id="btnIrPanel" type="button" onclick="cambiarVista('vistaPanel')" class="w-full bg-slate-800 hover:bg-slate-700 active:bg-slate-900 text-slate-300 text-xs py-2.5 rounded-xl transition font-medium border border-slate-700 cursor-pointer">
                 Ir al Panel de Retiros y Pagos USDT &rarr;
             </button>
 
@@ -107,7 +105,7 @@ Ingresar con PIN de Seguridad
                 <h2 class="text-sm font-semibold text-slate-200">Vincular Método (Cero Terceros)</h2>
                 <div>
                     <label class="block text-xs font-medium text-slate-400 mb-1">Método / Exchange / Red USDT</label>
-                    <select id="metodoSelect" class="w-full px-4 py-2 bg-slate-950 border border-slate-700 rounded-xl focus:ring-2 focus:ring-sky-500 focus:outline-none text-sm text-white">
+                    <select id="metodoSelect" disabled class="w-full px-4 py-2 bg-slate-950 border border-slate-700 rounded-xl focus:ring-2 focus:ring-sky-500 focus:outline-none text-sm text-white opacity-60 cursor-not-allowed">
                         <option value="binance">Binance Pay (Email o ID)</option>
                         <option value="bybit">Bybit (UID / Correo)</option>
                         <option value="okx">OKX Pay (UID / Email)</option>
@@ -115,19 +113,19 @@ Ingresar con PIN de Seguridad
                         <option value="trc20">Billetera USDT (Red TRC20 - Tron)</option>
                         <option value="bep20">Billetera USDT (Red BEP20 - BSC)</option>
                     </select>
-                    <p class="text-[11px] text-slate-400 mt-1.5 leading-relaxed">Completa solo tu correo y exchange. Una vez respaldado con tus 12 palabras, introduce la palabra que te pide el sistema o vuelve al panel principal para quedar operativo.</p>
+                    <p class="text-[11px] text-slate-400 mt-1.5 leading-relaxed">Completa tu correo y exchange/monedero. Una vez respaldado, coloca cualquiera de las 12 palabras de tu respaldo (la que tú prefieras) solo para vincularte al sistema y volver al panel principal.</p>
                 </div>
                 <div>
                     <label class="block text-xs font-medium text-slate-400 mb-1">Cuenta / Correo o Monedero de Destino</label>
-                    <input type="text" id="cuentaDestino" placeholder="tucuenta@correo.com o 0x..." class="w-full px-4 py-2 bg-slate-950 border border-slate-700 rounded-xl focus:ring-2 focus:ring-sky-500 focus:outline-none text-sm text-white">
+                    <input type="text" id="cuentaDestino" disabled readonly placeholder="Bloqueada afuera: respalda primero dentro del panel" class="w-full px-4 py-2 bg-slate-950 border border-slate-700 rounded-xl focus:ring-2 focus:ring-sky-500 focus:outline-none text-sm text-white bg-slate-900/70 border-slate-800 text-slate-500 cursor-not-allowed select-none">
                 </div>
           <div>
             <label class="block text-xs font-medium text-slate-400 mb-1">Frase de 12 palabras / Clave aleatoria del titular</label>
-            <input type="text" id="frase12Vinculo" placeholder="Ingresa la palabra solicitada o tu frase/respaldo de 12 palabras" class="w-full px-4 py-2 bg-slate-950 border border-slate-700 rounded-xl focus:ring-2 focus:ring-sky-500 focus:outline-none text-sm text-white">
+            <input type="text" id="frase12Vinculo" disabled readonly placeholder="Bloqueada afuera: respalda y descarga tus 12 palabras dentro del panel" class="w-full px-4 py-2 bg-slate-900/70 border border-slate-800 rounded-xl text-sm text-slate-500 cursor-not-allowed select-none">
           </div>
-                <button type="button" onclick="registrarMetodoPago()" class="w-full bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-bold py-2.5 rounded-xl text-sm transition duration-200 shadow-md cursor-pointer">
-                    Vincular de Forma Segura
-                </button>
+                <button type="button" id="btnVincularMetodo" disabled onclick="registrarMetodoPago()" class="w-full bg-slate-700 text-slate-400 font-bold py-2.5 rounded-xl text-sm transition duration-200 shadow-md cursor-not-allowed opacity-70">
+                Vincular de Forma Segura
+              </button>
             </div>
 
             <div id="alertaRespuesta" class="text-center text-xs p-2 rounded-lg hidden"></div>
@@ -261,7 +259,27 @@ Ingresar con PIN de Seguridad
                     Enviar Pago al Instante (Nativo)
                 </button>
             </div>
-        </div>
+        
+<p style="margin:0 0 8px;font-size:11px;color:#94a3b8;line-height:1.45;">
+    Genera y descarga tus 12 palabras aquí dentro del panel y confirma tu código para consolidar tu respaldo. Al completarse, este bloque desaparece automáticamente.
+  </p>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-bottom:8px;">
+    <input type="text" id="respaldoCedulaInput" placeholder="Cédula (Ej: V12345678)" style="padding:7px 9px;border-radius:8px;border:1px solid #334155;background:#0f172a;color:#fff;font-size:12px;">
+    <input type="email" id="respaldoCorreoInput" placeholder="Correo registrado" style="padding:7px 9px;border-radius:8px;border:1px solid #334155;background:#0f172a;color:#fff;font-size:12px;">
+  </div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+    <button type="button" id="btnSolicitarCodigoRespaldo" onclick="solicitarCodigoRespaldo12()" style="padding:7px 11px;border-radius:8px;border:none;background:#0284c7;color:#fff;font-size:11px;font-weight:600;cursor:pointer;">Solicitar Código WhatsApp</button>
+    <button type="button" id="btnGenerarDescargar12" onclick="generarYDescargar12Palabras()" style="padding:7px 11px;border-radius:8px;border:1px solid #334155;background:#1e293b;color:#e2e8f0;font-size:11px;font-weight:600;cursor:pointer;">Descargar 12 Palabras (.txt)</button>
+  </div>
+  <div id="frase12PreviewBox" style="display:none;margin-bottom:8px;padding:8px 10px;border-radius:8px;background:#020617;border:1px dashed #38bdf8;font-size:11px;color:#7dd3fc;word-break:break-word;"></div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+    <input type="text" id="respaldoCodigoOtpInput" maxlength="6" placeholder="Código de 6 dígitos" style="width:150px;padding:7px 9px;border-radius:8px;border:1px solid #334155;background:#0f172a;color:#fff;font-size:12px;">
+    <button type="button" id="btnConfirmarRespaldo12" onclick="confirmarRespaldo12Final()" style="padding:7px 11px;border-radius:8px;border:none;background:#059669;color:#fff;font-size:11px;font-weight:600;cursor:pointer;">Confirmar y Consolidar Respaldo</button>
+  </div>
+  <div id="respaldo12Mensaje" style="margin-top:8px;font-size:11px;color:#cbd5e1;"></div>
+</div>
+
+</div>
 
     </div>
 
@@ -314,7 +332,116 @@ Ingresar con PIN de Seguridad
 
         reiniciarTemporizadorInactividad();
 
-        function obtenerTelefonoActivo() {
+        
+
+function congelarCamposVinculoAuth() {
+  ["metodoSelect", "cuentaDestino", "frase12Vinculo", "btnVincularMetodo"].forEach((id) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.disabled = true;
+    if ("readOnly" in el) el.readOnly = true;
+    el.classList.add("opacity-60", "cursor-not-allowed");
+  });
+}
+
+
+function desbloquearCamposVinculoAuth() {
+  const sel = document.getElementById('metodoSelect');
+  if (sel) {
+    sel.disabled = false;
+    sel.classList.remove('opacity-60', 'cursor-not-allowed');
+  }
+  const cta = document.getElementById('cuentaDestino');
+  if (cta) {
+    cta.disabled = false;
+    cta.readOnly = false;
+    cta.placeholder = 'tucuenta@correo.com o 0x...';
+    cta.classList.remove('cursor-not-allowed', 'select-none', 'bg-slate-900/70', 'border-slate-800', 'text-slate-500');
+    cta.classList.add('bg-slate-950', 'border-slate-700', 'text-white');
+  }
+  const input = document.getElementById('frase12Vinculo');
+  if (input) {
+    input.disabled = false;
+    input.readOnly = false;
+    input.placeholder = 'Coloca cualquiera de las 12 palabras de tu respaldo';
+    input.classList.remove('cursor-not-allowed', 'select-none', 'bg-slate-900/70', 'text-slate-500');
+    input.classList.add('bg-slate-950', 'text-white');
+  }
+  const btn = document.getElementById('btnVincularMetodo');
+  if (btn) {
+    btn.disabled = false;
+    btn.className = 'w-full bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-bold py-2.5 rounded-xl text-sm transition duration-200 shadow-md cursor-pointer';
+  }
+}
+
+async function evaluarEstadoFrase12Vinculo() {
+  const input = document.getElementById('frase12Vinculo');
+  if (!input) return;
+  const tel = typeof obtenerTelefonoActivo === 'function' ? obtenerTelefonoActivo() : '';
+  if (tel && localStorage.getItem("vinculoCompletado_" + tel) === "1") {
+    congelarCamposVinculoAuth();
+    return;
+  }
+  if (localStorage.getItem("respaldoListoParaVincular") === "1" && localStorage.getItem("vinculoCompletadoGlobal") !== "1") {
+    desbloquearCamposVinculoAuth();
+  }
+  if (!tel) return;
+  try {
+    const r = await fetch('/api/wallet-backup/status/' + encodeURIComponent(tel));
+    const d = await r.json();
+    if (d && d.success && d.respaldado) {
+      if (localStorage.getItem("vinculoCompletado_" + tel) === "1") {
+        congelarCamposVinculoAuth();
+        return;
+      }
+      input.disabled = false;
+      input.readOnly = false;
+      input.classList.remove('cursor-not-allowed', 'select-none', 'bg-slate-900/70', 'text-slate-500');
+      input.classList.add('bg-slate-950', 'text-white');
+      input.placeholder = 'Coloca cualquiera de las 12 palabras de tu respaldo';
+        const sel = document.getElementById('metodoSelect');
+        if (sel) {
+          sel.disabled = false;
+          sel.classList.remove('opacity-60', 'cursor-not-allowed');
+        }
+        const cta = document.getElementById('cuentaDestino');
+        if (cta) {
+          cta.disabled = false;
+          cta.readOnly = false;
+          cta.placeholder = 'tucuenta@correo.com o 0x...';
+          cta.classList.remove('cursor-not-allowed', 'select-none', 'bg-slate-900/70', 'border-slate-800', 'text-slate-500');
+          cta.classList.add('bg-slate-950', 'border-slate-700', 'text-white');
+        }
+        const btn = document.getElementById('btnVincularMetodo');
+        if (btn) {
+          btn.disabled = false;
+          btn.className = 'w-full bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-bold py-2.5 rounded-xl text-sm transition duration-200 shadow-md cursor-pointer';
+        }
+    }
+  } catch (_) {}
+}
+window.addEventListener('DOMContentLoaded', () => {
+  evaluarEstadoFrase12Vinculo();
+  setTimeout(evaluarEstadoFrase12Vinculo, 800);
+  const reevaluarFrase12AlEscribir = () => {
+    const cedEl = document.getElementById("cedulaTitular");
+        if (cedEl) {
+          try { const v = cedEl.value.trim().toUpperCase(); if (v) localStorage.setItem("cedulaUsuario", v); } catch (_) {}
+        }
+        const telEl = document.getElementById("telefono") || document.getElementById("telefonoInput");
+    if (telEl && typeof obtenerTelefonoActivo === "function") {
+      try { localStorage.setItem("telefonoUsuario", telEl.value.trim()); } catch (_) {}
+    }
+    evaluarEstadoFrase12Vinculo();
+  };
+  document.addEventListener("input", (ev) => {
+    if (ev.target && (ev.target.id === "telefono" || ev.target.id === "telefonoInput")) {
+      reevaluarFrase12AlEscribir();
+    }
+  });
+});
+
+function obtenerTelefonoActivo() {
             let tel = localStorage.getItem('userPhone') || localStorage.getItem('telefonoUsuario') || document.getElementById('telefono')?.value.trim();
             return tel ? tel.trim() : null;
         }
@@ -324,7 +451,7 @@ Ingresar con PIN de Seguridad
             const inputTel = document.getElementById('telefono') || document.getElementById('telefonoInput');
             let telefono = inputTel ? inputTel.value.trim() : '';
             
-            if (!telefono) {
+    if (!telefono) {
                 telefono = prompt("Ingresa tu número de teléfono registrado:");
             }
             
@@ -352,19 +479,19 @@ Ingresar con PIN de Seguridad
                     // BARRERA DE SEGURIDAD OBLIGATORIA: ÚLTIMOS 4 DÍGITOS DE LA CÉDULA
                     const ultimos4Cedula = prompt("🛡️ SEGURIDAD CERO TERCEROS:\nIngresa los últimos 4 dígitos de tu Cédula vinculada para validar tu identidad:");
                     if (!ultimos4Cedula || ultimos4Cedula.length !== 4) {
-                        alert("❌ Debes ingresar exactamente los últimos 4 dígitos de tu cédula para validar tu identidad.");
+          alert("Debes ingresar exactamente los últimos 4 dígitos de tu cédula para validar tu identidad.");
                         return;
                     }
 
                     const correoIngresado = prompt("📧 Ingresa tu correo electrónico registrado para validar tu identidad:");
           if (!correoIngresado || !correoIngresado.includes("@")) {
-            alert("❌ Debes ingresar un correo electrónico válido.");
+          alert("Debes ingresar un correo electrónico válido.");
             return;
           }
 
           const nuevoPin = prompt("🔐 Ingresa tu NUEVO PIN de 4 dígitos:");
                     if (!nuevoPin || nuevoPin.length !== 4) {
-                        alert("❌ El PIN debe ser strictly de 4 dígitos.");
+          alert("El PIN debe ser de 4 dígitos.");
                         return;
                     }
 
@@ -385,7 +512,7 @@ Ingresar con PIN de Seguridad
                         alert("🎉 ¡Identidad verificada y PIN restaurado con éxito!\n\nYa puedes ingresar con tu nuevo PIN.");
                         if (inputTel) inputTel.value = telefono.trim();
                     } else {
-                        alert(`❌ ${dataConfirm.message || 'Datos incorrectos o código expirado.'}`);
+          alert(`${dataConfirm.message || 'Datos incorrectos o código expirado.'}`);
                     }
                 } else {
                     alert(`❌ ${data.message || 'Error al solicitar el código.'}`);
@@ -396,7 +523,15 @@ Ingresar con PIN de Seguridad
             }
         }
 
-        async function cambiarVista(vistaId) {
+        
+function activarLuzVerdePanel() {
+  const btn = document.getElementById("btnIrPanel");
+  if (!btn) return;
+  btn.classList.remove("bg-slate-800", "hover:bg-slate-700", "active:bg-slate-900", "text-slate-300", "border-slate-700");
+  btn.classList.add("bg-emerald-600", "hover:bg-emerald-500", "active:bg-emerald-700", "text-white", "border-emerald-400", "font-semibold");
+}
+
+async function cambiarVista(vistaId) {
             const tel = obtenerTelefonoActivo();
             const sesionActiva = sessionStorage.getItem('sesionActiva');
 
@@ -408,19 +543,22 @@ Ingresar con PIN de Seguridad
 
                 try {
                     const res = await fetch(`/api/saldo/${encodeURIComponent(tel)}`);
-                    const data = await res.json();
-
-                    if (!data.success || !data.metodoVinculado) {
-                        document.getElementById('alertaBloqueo').classList.remove('hidden');
-                        alert("⚠️ Acceso denegado. Debe vincular obligatoriamente su Cédula y Monedero/Cuenta de recepción para operar.");
-                        return;
-                    }
-                } catch (err) {
-                    alert("⚠️ Error al verificar el estatus de la cuenta en el servidor.");
-                    return;
-                }
-
-                window.location.href = '/panel';
+          const data = await res.json();
+          if (!data.success || !data.metodoVinculado) {
+            const aviso = document.getElementById('alertaBloqueo');
+            if (aviso) {
+              aviso.classList.remove('hidden');
+              aviso.textContent = "";
+            }
+          }
+        } catch (err) {
+          console.error("Error al consultar estatus:", err);
+        }
+                try {
+      const tAct = typeof obtenerTelefonoActivo === "function" ? obtenerTelefonoActivo() : (telefono || "");
+      if (tAct) localStorage.setItem("vinculacionCompletada_" + tAct, "1");
+    } catch (_) {}
+    window.location.href = '/panel';
                 return;
             }
 
@@ -611,8 +749,8 @@ Ingresar con PIN de Seguridad
         // ACCESO Y VERIFICACIÓN DE BLOQUEO CERO TERCEROS
         async function enviarCodigoWhatsApp() {
             const cedulaTitular = (document.getElementById('cedulaTitular')?.value || '').trim().toUpperCase();
-            const telefono = document.getElementById('telefono').value.trim();
-            const pinSeguridad = document.getElementById('pinSeguridad').value.trim();
+            const telefono = (document.getElementById('telefono')?.value || '').trim();
+            const pinSeguridad = (document.getElementById('pinSeguridad')?.value || '').trim();
             const alertaBloqueo = document.getElementById('alertaBloqueo');
 
             if (!cedulaTitular) {
@@ -643,7 +781,7 @@ Ingresar con PIN de Seguridad
                 const data = await response.json();
                 
                 if (response.status === 403 && data.bloqueoRegistro) {
-                    alertaBloqueo.classList.remove('hidden');
+                    alertaBloqueo?.classList.remove('hidden');
                     alert(data.message || '⚠️ Acceso restringido. Debe vincular su Cédula y Monedero de recepción abajo.');
                     localStorage.setItem('userPhone', telefono);
                     localStorage.setItem('telefonoUsuario', telefono);
@@ -651,7 +789,9 @@ Ingresar con PIN de Seguridad
                 }
 
                 if (response.ok && data.success) {
-                    alertaBloqueo.classList.add('hidden');
+        if (typeof activarLuzVerdePanel === "function") activarLuzVerdePanel();
+        if (typeof activarLuzVerdePanel === "function") activarLuzVerdePanel();
+                    alertaBloqueo?.classList.add('hidden');
                     localStorage.setItem('userPhone', telefono);
                     localStorage.setItem('telefonoUsuario', telefono);
                     sessionStorage.setItem('sesionActiva', 'true');
@@ -666,7 +806,9 @@ Ingresar con PIN de Seguridad
         }
 
         async function registrarMetodoPago() {
-            const cedulaTitular = document.getElementById('cedulaTitular').value.trim();
+      const cedulaInputVal = (document.getElementById('cedulaTitular')?.value || '').trim();
+      const cedulaRespaldoVal = (document.getElementById('respaldoCedulaInput')?.value || localStorage.getItem('cedulaUsuario') || sessionStorage.getItem('cedulaUsuario') || '').trim();
+      const cedulaTitular = (cedulaInputVal || cedulaRespaldoVal).toUpperCase();
             const metodo = document.getElementById('metodoSelect').value;
             const cuentaDestino = document.getElementById('cuentaDestino').value.trim();
       const frase12Vinculo = document.getElementById('frase12Vinculo')?.value.trim() || '';
@@ -674,13 +816,18 @@ Ingresar con PIN de Seguridad
             const alerta = document.getElementById('alertaRespuesta');
             const alertaBloqueo = document.getElementById('alertaBloqueo');
 
+            if (!cedulaTitular) {
+              alerta.className = 'text-center text-xs p-2 rounded-lg bg-red-950 text-red-300 border border-red-800 block';
+              alerta.innerText = '⚠️ Primero ingresa o valida tu cédula del titular.';
+              return;
+            }
             if (!telefono) {
                 alerta.className = 'text-center text-xs p-2 rounded-lg bg-red-950 text-red-300 border border-red-800 block';
                 alerta.innerText = '⚠️ Primero ingresa tu número de teléfono arriba y autentícate.';
                 return;
             }
 
-            if (!cedulaTitular || !cuentaDestino) {
+            if (!cuentaDestino) {
                 alerta.className = 'text-center text-xs p-2 rounded-lg bg-red-950 text-red-300 border border-red-800 block';
                 alerta.innerText = 'Por favor complete todos los campos para continuar.';
                 return;
@@ -696,8 +843,9 @@ Ingresar con PIN de Seguridad
 
                 if (data.success) {
                     alerta.className = 'text-center text-xs p-2 rounded-lg bg-emerald-950 text-emerald-300 border border-emerald-800 block';
-                    alerta.innerText = '¡Monedero validado con éxito! Ya estás en verde para operar.';
-                    alertaBloqueo.classList.add('hidden');
+                    alerta.innerText = '¡Monedero validado con éxito! Ya estás en verde para operar. Redirigiendo al panel...';
+          setTimeout(() => { window.location.href = '/panel'; }, 800);
+                    alertaBloqueo?.classList.add('hidden');
                 } else {
                     alerta.className = 'text-center text-xs p-2 rounded-lg bg-red-950 text-red-300 border border-red-800 block';
                     alerta.innerText = data.message;
@@ -897,5 +1045,180 @@ document.addEventListener('DOMContentLoaded', () => {
     <div id="listaComprobantesRetiro" style="margin-top:8px;display:flex;flex-direction:column;gap:6px;max-height:190px;overflow-y:auto;"></div>
   </details>
 </div>
+
+<script>
+(function() {
+  const PALABRAS_BASE = ["abandon","ability","able","about","above","absent","absorb","abstract","absurd","abuse","access","accident","account","accuse","achieve","acid","acoustic","acquire","across","act","action","actor","actress","actual","adapt","add","addict","address","adjust","admit","adult","advance","advice","aerobic","affair","afford","afraid","again","age","agent","agree","ahead","aim","air","airport","aisle","alarm","album","alcohol","alert","alien","all","alley","allow","almost","alone","alpha","already","also","alter","always","amateur","amazing","among","amount","amused","analyst","anchor","ancient","anger","angle","angry","animal","ankle","announce","annual","another","answer","antenna","antique","anxiety","any","apart","apology","appear","apple","approve","april","arch","arctic","area","arena","argue","arm","armed","armor","army","around","arrange","arrest","arrive","arrow","art","artefact","artist","artwork","ask","aspect","assault","asset","assist","assume","asthma","athlete","atom","attack","attend","attitude","attract","auction","audit","august","aunt","author","auto","autumn","average","avocado","avoid","awake","aware","away","awesome","awful","awkward","axis"];
+  let fraseGeneradaCache = "";
+
+  function obtenerTelefonoActual() {
+    const inp = document.getElementById("telefono") || document.getElementById("telefonoUsuario");
+    return (inp && inp.value ? inp.value.trim() : "") || localStorage.getItem("telefonoUsuario") || localStorage.getItem("userPhone") || "";
+  }
+
+  function esPanelVisible() {
+    const vp = document.getElementById("vistaPanel");
+    if (!vp) return false;
+    const style = window.getComputedStyle(vp);
+    return !vp.classList.contains("hidden") && style.display !== "none" && style.visibility !== "hidden";
+  }
+
+  function aplicarEstadoRespaldoUI(respaldado) {
+    const panelEl = document.getElementById("bloqueRespaldo12Panel");
+    const badgeEl = document.getElementById("estadoRespaldo12Badge");
+    if (!panelEl) return;
+    if (respaldado) {
+      if (badgeEl) {
+        badgeEl.textContent = "Respaldado";
+        badgeEl.style.color = "#34d399";
+      }
+      panelEl.style.display = "none";
+      return;
+    }
+    panelEl.style.display = esPanelVisible() ? "block" : "none";
+  }
+
+  function generarFrase12Segura() {
+    if (fraseGeneradaCache) return fraseGeneradaCache;
+    const arr = new Uint32Array(12);
+    if (window.crypto && window.crypto.getRandomValues) {
+      window.crypto.getRandomValues(arr);
+    } else {
+      for (let i = 0; i < 12; i++) arr[i] = Math.floor(Math.random() * 1e9);
+    }
+    const palabras = [];
+    for (let i = 0; i < 12; i++) {
+      palabras.push(PALABRAS_BASE[arr[i] % PALABRAS_BASE.length]);
+    }
+    fraseGeneradaCache = palabras.join(" ");
+    return fraseGeneradaCache;
+  }
+
+  window.generarYDescargar12Palabras = function() {
+    const msgEl = document.getElementById("respaldo12Mensaje");
+    const boxEl = document.getElementById("frase12PreviewBox");
+    const frase = generarFrase12Segura();
+    if (boxEl) {
+      boxEl.style.display = "block";
+      boxEl.textContent = "Frase de 12 palabras: " + frase;
+    }
+    try {
+      const blob = new Blob(["RESPALDO DE 12 PALABRAS - PAGOMOVIL USDT\nFecha: " + new Date().toISOString() + "\n\n" + frase + "\n"], { type: "text/plain;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "respaldo-12-palabras-pagomovil.txt";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    } catch (e) {}
+    if (msgEl) {
+      msgEl.style.color = "#38bdf8";
+      msgEl.textContent = "Frase de 12 palabras generada y descargada. Solicita y confirma tu código para consolidar el respaldo.";
+    }
+  };
+
+  window.solicitarCodigoRespaldo12 = async function() {
+    const cedula = (document.getElementById("respaldoCedulaInput")?.value || document.getElementById("cedulaTitular")?.value || "").trim();
+    const correo = (document.getElementById("respaldoCorreoInput")?.value || "").trim();
+    const telefono = obtenerTelefonoActual();
+    const msgEl = document.getElementById("respaldo12Mensaje");
+    try {
+      const res = await fetch("/api/wallet-backup/request-code", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ cedula, correo, telefono })
+      });
+      const data = await res.json();
+      if (msgEl) {
+        msgEl.style.color = data.success ? "#34d399" : "#f87171";
+        msgEl.textContent = data.message || (data.success ? "Código enviado." : "No se pudo enviar el código.");
+      }
+    } catch (err) {
+      if (msgEl) {
+        msgEl.style.color = "#f87171";
+        msgEl.textContent = "Error de conexión al solicitar el código.";
+      }
+    }
+  };
+
+  window.confirmarRespaldo12Final = async function() {
+    const code = (document.getElementById("respaldoCodigoOtpInput")?.value || "").trim();
+    const cedula = (document.getElementById("respaldoCedulaInput")?.value || document.getElementById("cedulaTitular")?.value || "").trim();
+    const correo = (document.getElementById("respaldoCorreoInput")?.value || "").trim();
+    const telefono = obtenerTelefonoActual();
+    const msgEl = document.getElementById("respaldo12Mensaje");
+    try {
+      const res = await fetch("/api/wallet-backup/verify-code", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code, cedula, correo, telefono })
+      });
+      const data = await res.json();
+      if (msgEl) {
+        msgEl.style.color = data.success ? "#34d399" : "#f87171";
+        msgEl.textContent = data.message || (data.success ? "Respaldo consolidado." : "Código inválido.");
+      }
+      if (data.success) {
+        aplicarEstadoRespaldoUI(true);
+      }
+    } catch (err) {
+      if (msgEl) {
+        msgEl.style.color = "#f87171";
+        msgEl.textContent = "Error de conexión al confirmar el respaldo.";
+      }
+    }
+  };
+
+  async function sincronizarRespaldoDesdeServidor() {
+    const tel = obtenerTelefonoActual();
+    if (!tel) {
+      aplicarEstadoRespaldoUI(false);
+      return;
+    }
+    try {
+      const res = await fetch("/api/saldo/" + encodeURIComponent(tel));
+      if (!res.ok) {
+        aplicarEstadoRespaldoUI(false);
+        return;
+      }
+      const data = await res.json();
+      if (data && data.success && typeof data.respaldoCompletado === "boolean") {
+        aplicarEstadoRespaldoUI(data.respaldoCompletado);
+      } else {
+        aplicarEstadoRespaldoUI(false);
+      }
+    } catch (e) {
+      aplicarEstadoRespaldoUI(false);
+    }
+  }
+
+  // Si un reto humano sale vencido/inválido, refrescar captcha automáticamente para evitar rebotes seguidos
+  const originalAlert = window.alert;
+  window.alert = function(msg) {
+    if (typeof msg === "string" && msg.indexOf("Prueba humana inválida o vencida") !== -1) {
+      if (typeof window.cargarRetoCaptcha === "function") {
+        try { window.cargarRetoCaptcha(); } catch (e) {}
+      }
+    }
+    return originalAlert.apply(this, arguments);
+  };
+
+  const vp = document.getElementById("vistaPanel");
+  if (vp && typeof MutationObserver !== "undefined") {
+    const obs = new MutationObserver(function() {
+      sincronizarRespaldoDesdeServidor();
+    });
+    obs.observe(vp, { attributes: true, attributeFilter: ["class", "style"] });
+  }
+
+  document.addEventListener("DOMContentLoaded", function() {
+    aplicarEstadoRespaldoUI(false);
+    sincronizarRespaldoDesdeServidor();
+  });
+})();
+</script>
+
 </body>
 </html>

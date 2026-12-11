@@ -92,6 +92,7 @@
             <tr>
               <th>ID</th>
               <th>Teléfono / Alias</th>
+                <th>Cédula</th>
               <th>Tipo de Cuenta</th>
               <th>Saldo USDT</th>
               <th>ID Comercio (QR)</th>
@@ -99,7 +100,7 @@
             </tr>
           </thead>
           <tbody id="tablaUsuariosBody">
-            <tr><td colspan="6" class="text-center text-secondary py-3">Cargando listado de usuarios...</td></tr>
+            <tr><td colspan="7" class="text-center text-secondary py-3">Cargando listado de usuarios...</td></tr>
           </tbody>
         </table>
       </div>
@@ -242,7 +243,7 @@
     function renderizarTablaUsuarios(lista) {
       const tbody = document.getElementById('tablaUsuariosBody');
       if (lista.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="6" class="text-center text-secondary py-3">No hay usuarios registrados aún.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="7" class="text-center text-secondary py-3">No hay usuarios registrados aún.</td></tr>';
         return;
       }
 
@@ -257,6 +258,7 @@
           <tr>
             <td>${u.id}</td>
             <td class="fw-bold">${u.telefono}</td>
+          <td>${u.cedula || 'N/A'}</td>
             <td>
               <span class="badge ${u.accountType === 'comercial' ? 'badge-comercial' : 'badge-natural'}">
                 ${(u.accountType || 'natural').toUpperCase()}
@@ -296,5 +298,7 @@
       }
     })();
   </script>
+
+
 </body>
 </html>

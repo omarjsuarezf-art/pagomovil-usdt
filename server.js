@@ -47,6 +47,16 @@ let db;
 // ==========================================
 async function enviarCorreoResend(destino, asunto, mensajeHtml) {
     try {
+      const cedulaDuplicada = await db.get(
+        "SELECT id, telefono FROM usuarios WHERE UPPER(REPLACE(REPLACE(TRIM(COALESCE(cedula, '')), '-', ''), ' ', '')) = ? LIMIT 1",
+        [cedulaLimpia]
+      );
+      if (cedulaDuplicada && cedulaDuplicada.telefono !== telefono) {
+        return res.status(400).json({
+          success: false,
+          message: 'Esta Cédula ya se encuentra registrada en el sistema.'
+        });
+      }
         const respuesta = await resend.emails.send({
             from: 'PagoMovil USDT <no-reply@pagomovilusdt.com>',
             to: [destino],
@@ -457,7 +467,9 @@ function guardarAdminPass(nuevaClave) {
     if (/^ADMIN_PANEL_PASS=/m.test(envRaw)) {
       envRaw = envRaw.replace(/^ADMIN_PANEL_PASS=.*$/m, `ADMIN_PANEL_PASS=${limpia}`);
     } else {
-      envRaw = envRaw.trimEnd() + `\nADMIN_PANEL_PASS=${limpia}\n`;
+      envRaw = envRaw.trimEnd() + `
+ADMIN_PANEL_PASS=${limpia}
+`;
     }
     fsAdmin.writeFileSync(envFilePath, envRaw, 'utf8');
   } catch (_) {}
@@ -518,7 +530,7 @@ app.get('/api/admin/balance', verificarClaveAdmin, async (req, res) => {
 app.get('/api/admin/usuarios', verificarClaveAdmin, async (req, res) => {
     try {
         const rows = await db.all(`
-            SELECT usuarios.id, usuarios.telefono, usuarios.accountType, usuarios.merchant_id, usuarios.respaldo_completado, usuarios.respaldo_fecha, wallets.usdt_balance 
+            SELECT usuarios.id, usuarios.telefono, usuarios.cedula, usuarios.accountType, usuarios.merchant_id, usuarios.respaldo_completado, usuarios.respaldo_fecha, wallets.usdt_balance 
             FROM usuarios 
             LEFT JOIN wallets ON usuarios.id = wallets.user_id 
             WHERE COALESCE(usuarios.telefono, '') NOT LIKE 'BOT_%' AND COALESCE(usuarios.telefono, '') NOT LIKE 'INACTIVO_%' 
@@ -685,7 +697,7 @@ app.post('/api/cambiar-pin', limiterPagos, async (req, res) => {
 
     await db.run('UPDATE usuarios SET pinSeguridad = ? WHERE id = ?', [pinNuevo, usuario.id]);
 
-    const avisoSeguridad = '*SEGURIDAD ACTUALIZADA*\n\nTu PIN de seguridad de 4 dígitos ha sido modificado con éxito.\nSi no fuiste tú, dirígete a nuestro bot o canales de soporte.';
+const avisoSeguridad = '*SEGURIDAD ACTUALIZADA*\n\nTu PIN de seguridad de 4 digitos ha sido modificado con éxito.\nSi no fuiste tú, dirígete a nuestro bot o canales de soporte.';
     if (typeof enviarMensajeWhatsappSeguro === 'function' && usuario.telefono) {
       await Promise.resolve(enviarMensajeWhatsappSeguro(usuario.telefono, avisoSeguridad)).catch(() => {});
     }
@@ -725,8 +737,8 @@ app.post('/api/registrar-metodos', limiterRegistroBot, async (req, res) => {
     }
   }
 
-    if (!cedulaTitular || !metodo || !cuentaDestino || !fraseVinculoLimpia) {
-    return res.status(400).json({ success: false, message: 'Para completar la vinculacion afuera debes ingresar correo/cuenta, exchange y tu palabra o frase de respaldo.' });
+    if (!cedulaTitular || !metodo || !cuentaDestino) {
+    return res.status(400).json({ success: false, message: 'Faltan datos obligatorios para vincular tu método o cuenta.' });
   }
   if (false) {
         return res.status(400).json({ success: false, message: 'Faltan datos obligatorios para vincular tu monedero o cuenta de recepción.' });
@@ -792,6 +804,10 @@ app.post('/api/registrar-metodos', limiterRegistroBot, async (req, res) => {
     }
 
     const ahora = new Date().toLocaleString('es-VE', { timeZone: 'America/Caracas' });
+    if (!correoExtraido && req.body && req.body.correo) {
+      const cRaw = String(req.body.correo).trim().toLowerCase();
+      if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cRaw)) correoExtraido = cRaw;
+    }
 
     try {
         await db.run(
@@ -820,11 +836,30 @@ app.post('/api/registrar-metodos', limiterRegistroBot, async (req, res) => {
         'INSERT INTO usuarios (telefono, cedula, correo, metodoVinculado, exchange_vinculado, frase_vinculacion) VALUES (?, ?, ?, 1, ?, ?)',
         [telLimpio, cedulaLimpia, correoExtraido || null, metodoElegido, fraseVinculoLimpia]
       );
-            usuarioActual = await db.get('SELECT * FROM usuarios WHERE telefono = ?', [telLimpio]);
+      const cedulaNum = cedulaLimpia.replace(/^[VEJG]/, '');
+      const cedulasInvalidas = new Set([
+        '1234567', '12345678', '12345670', '99999999', '11111111',
+        '00000000', '99000001', '99000002', '99000003'
+      ]);
+      if (!cedulaLimpia || !/^[VEJG]\d{6,10}$/.test(cedulaLimpia)) {
+        return res.status(400).json({
+          success: false,
+          message: 'La Cédula o RIF es obligatoria y debe tener formato válido (V, E, J, G).'
+        });
+      }
+      if (cedulasInvalidas.has(cedulaNum) || /^(\d)\1{5,}$/.test(cedulaNum)) {
+        return res.status(400).json({
+          success: false,
+          message: 'Cédula no válida o bloqueada por patrón de prueba.'
+        });
+      }
+      if (!usuarioActual && telLimpio) {
+        usuarioActual = await db.get("SELECT * FROM usuarios WHERE telefono = ? LIMIT 1", [telLimpio]);
+      }
           } else {
             await db.run(
         'UPDATE usuarios SET metodoVinculado = 1, cedula = COALESCE(cedula, ?), correo = COALESCE(correo, ?), exchange_vinculado = ?, frase_vinculacion = ? WHERE id = ?',
-        [cedulaLimpia, correoExtraido || null, metodoElegido, fraseVinculoLimpia, usuarioActual.id]
+        [cedulaLimpia, correoExtraido || null, metodoElegido, null, usuarioActual.id]
       );
           }
 
@@ -875,10 +910,17 @@ app.post('/api/registrar-metodos', limiterRegistroBot, async (req, res) => {
                     </div>
                 `;
                 await enviarCorreoResend(correoExtraido, '¡Bienvenido a PagoMovil USDT! - Guía y Verificación Oficial', htmlBienvenida);
-            }
-        }
-
-        res.json({ success: true, message: '¡Monedero/Cuenta de recepción validado con éxito! Ya estás en verde para operar.' });
+const telDestino = telLimpio || telefono || (usuarioActual && usuarioActual.telefono);
+const pinUsado = (req.body && (req.body.pinSeguridad || req.body.pin)) || (usuarioActual && usuarioActual.pinSeguridad) || "";
+if (telDestino && typeof enviarMensajeWhatsappSeguro === "function") {
+  const msgWsp = pinUsado
+    ? `✅ ¡Bienvenido a PagoMovil USDT! Tu vinculación quedó lista.\n• Cédula: ${cedulaLimpia || "N/A"}\n• Teléfono: ${telDestino || "N/A"}\n• Correo: ${correoExtraido || (usuarioActual && usuarioActual.correo) || "N/A"}\nDisfruta de la velocidad de un pago inmediato sin trabas y al momento. ¡Gracias por formar parte de nuestro equipo!`
+    : `✅ ¡Bienvenido a PagoMovil USDT! Tu vinculación quedó lista.\n• Cédula: ${cedulaLimpia || "N/A"}\n• Teléfono: ${telDestino || "N/A"}\n• Correo: ${correoExtraido || (usuarioActual && usuarioActual.correo) || "N/A"}\nDisfruta de la velocidad de un pago inmediato sin trabas y al momento. ¡Gracias por formar parte de nuestro equipo!`;
+  await Promise.resolve(enviarMensajeWhatsappSeguro(telDestino, msgWsp)).catch(() => {});
+}
+  }
+}
+res.json({ success: true, message: '¡Monedero/Cuenta de recepción validado con éxito! Ya estás en verde para operar.' });
     } catch (err) {
         console.error("Error guardando método de pago:", err.message);
         return res.status(500).json({ success: false, message: 'Error interno al registrar el método de pago.' });
@@ -928,6 +970,18 @@ app.get('/api/usuario-wallet/:telefono', async (req, res) => {
         res.status(500).json({ success: false, message: 'Error interno al obtener la wallet' });
     }
 });
+
+app.get('/api/wallet-backup/status/:telefono', async (req, res) => {
+  const telefono = String(req.params.telefono || '').trim();
+  if (!telefono) return res.json({ success: true, respaldado: false });
+  try {
+    const row = await db.get('SELECT respaldo_completado FROM usuarios WHERE telefono = ? OR merchant_id = ?', [telefono, telefono]);
+    res.json({ success: true, respaldado: Boolean(row && Number(row.respaldo_completado) === 1) });
+  } catch (err) {
+    res.status(500).json({ success: false, respaldado: false, message: 'Error consultando estado de respaldo' });
+  }
+});
+
 // ==========================================
 // RUTA DE ENVÍO DE CÓDIGO POR WHATSAPP
 // ==========================================
@@ -947,7 +1001,7 @@ function generarCodigoCaptcha(longitud = 5) {
 function limpiarRetosVencidos() {
   const ahora = Date.now();
   for (const [id, item] of retosCaptcha.entries()) {
-    if (ahora - item.creadoEn > 20 * 60 * 1000) {
+    if (ahora - item.creadoEn > 120 * 60 * 1000) {
       retosCaptcha.delete(id);
     }
   }
@@ -964,10 +1018,13 @@ app.get('/api/captcha-reto', (req, res) => {
 function consumirYValidarReto(retoId, codigoHumano) {
   limpiarRetosVencidos();
   if (!retoId || !codigoHumano) return false;
-  const item = retosCaptcha.get(String(retoId).trim());
+  const key = String(retoId).trim();
+  const item = retosCaptcha.get(key);
   if (!item) return false;
   const ok = item.codigo === String(codigoHumano).trim().toUpperCase();
-  if (ok) retosCaptcha.delete(String(retoId).trim());
+  if (ok) {
+    item.validadoEn = Date.now();
+  }
   return ok;
 }
 
@@ -1000,9 +1057,10 @@ app.post('/api/enviar-codigo', limiterPagos, async (req, res) => {
             message: '❌ Prefijo o número móvil inválido. En Venezuela solo se permiten operadoras oficiales.' 
         });
     }
+      if (/(\d)\1{6,}/.test(telefonoLimpio) || /(1234567|0001234|12345678)/.test(telefonoLimpio)) { return res.status(400).json({ success: false, message: 'Número móvil no válido o de prueba rechazado.' }); }
 
     try {
-      let usuarioExistente = await db.get('SELECT * FROM usuarios WHERE telefono = ? OR merchant_id = ?', [telefono, telefono]);
+            let usuarioExistente = await db.get('SELECT * FROM usuarios WHERE telefono = ? OR merchant_id = ?', [telefono, telefono]);
       const codigoVerificacion = Math.floor(100000 + Math.random() * 900000).toString();
 
       if (usuarioExistente) {
@@ -1046,7 +1104,13 @@ app.post('/api/enviar-codigo', limiterPagos, async (req, res) => {
           usuarioExistente.cedula = cedulaLimpia;
         }
 
-        const mensajeLogin = `¡Acceso Verificado en PagoMóvilUSDT!\n\nTu línea ha sido autenticada correctamente.\n\n*Código de verificación:* *${codigoVerificacion}*`;
+        const mensajeLogin = `⭐ *PAGO MÓVIL USDT | BIENVENIDA VIP* ⭐
+
+Estimado usuario, le damos la más cordial bienvenida a una experiencia de nivel superior en *Pago Móvil USDT*. Su línea *${telefono}* ha sido validada con éxito.
+
+🔐 *Su código de verificación:* *${codigoVerificacion}*
+
+A continuación, ingrese al siguiente panel para recibir su respaldo y completar los pasos de vinculación con total seguridad y respaldo.`;
         try {
           await enviarMensajeWhatsappSeguro(telefono, mensajeLogin);
         } catch (waErr) {
@@ -1078,7 +1142,13 @@ app.post('/api/enviar-codigo', limiterPagos, async (req, res) => {
         );
       usuarioExistente = await db.get('SELECT * FROM usuarios WHERE telefono = ?', [telefono]);
 
-        const mensajeRegistro = `¡Acceso Verificado en PagoMóvilUSDT!\n\nTu línea ha sido registrada y autenticada correctamente.\n\n*Código de verificación:* *${codigoVerificacion}*`;
+        const mensajeRegistro = `⭐ *Pago Móvil USDT* — Bienvenido
+
+Su registro fue iniciado con éxito para la línea *${telefono}*.
+
+🔐 *Código de verificación:* *${codigoVerificacion}*
+
+Pase al siguiente panel para recibir su respaldo y completar los pasos de vinculación.`;
         try {
           await enviarMensajeWhatsappSeguro(telefono, mensajeRegistro);
         } catch (waErr) {
@@ -1087,7 +1157,7 @@ app.post('/api/enviar-codigo', limiterPagos, async (req, res) => {
 
         return res.json({
           success: true,
-          message: '¡Registro iniciado y código enviado con éxito! Completa tu correo y exchange y respalda tus 12 palabras.'
+          message: 'Bienvenido a Pago Móvil USDT, su registro fue exitoso y código enviado con éxito. Recibe tu respaldo en el siguiente panel y completa los pasos que te dicta la plataforma para quedar vinculado.'
         });
       }
       } catch (err) {
@@ -1096,9 +1166,69 @@ app.post('/api/enviar-codigo', limiterPagos, async (req, res) => {
     }
   });
 
+const COSTO_UPGRADE_COMERCIAL = 5.00;
+
 const procesarUpgradeComercialHandler = async (req, res) => {
+  const telefono = String(req.body.telefono || req.body.userPhone || '').trim();
+  const accountType = String(req.body.accountType || 'comercial').trim().toLowerCase();
+
+  if (!telefono) {
+    return res.status(400).json({ success: false, message: 'Faltan datos requeridos.' });
+  }
+
   try {
-    return res.json({ success: true, message: 'Solicitud de upgrade comercial recibida.' });
+    const usuario = await db.get(
+      'SELECT id, telefono, accountType, merchant_id FROM usuarios WHERE telefono = ? OR merchant_id = ? LIMIT 1',
+      [telefono, telefono]
+    );
+    if (!usuario) {
+      return res.status(404).json({ success: false, message: 'Usuario no encontrado.' });
+    }
+
+    const wallet = await db.get(
+      'SELECT id, usdt_balance FROM wallets WHERE user_id = ? LIMIT 1',
+      [usuario.id]
+    );
+    const saldoActual = Number(wallet ? wallet.usdt_balance : 0) || 0;
+
+    if (saldoActual < COSTO_UPGRADE_COMERCIAL) {
+      return res.status(400).json({
+        success: false,
+        message: `Saldo insuficiente. Se requieren ${COSTO_UPGRADE_COMERCIAL.toFixed(2)} USDT para pasar a cuenta comercial.`
+      });
+    }
+
+    const nuevoLimite = accountType === 'comercial' || accountType === 'emprendedor' ? 999999.00 : 1000.00;
+    const ahora = new Date().toLocaleString('es-VE', { timeZone: 'America/Caracas' });
+
+    await db.run(
+      'UPDATE wallets SET usdt_balance = usdt_balance - ? WHERE user_id = ?',
+      [COSTO_UPGRADE_COMERCIAL, usuario.id]
+    );
+
+    const resultado = await db.run(
+      'UPDATE usuarios SET accountType = ?, dailyLimit = ?, upgradedAt = ? WHERE id = ?',
+      [accountType, nuevoLimite, ahora, usuario.id]
+    );
+
+    if (resultado.changes === 0) {
+      await db.run(
+        'UPDATE wallets SET usdt_balance = usdt_balance + ? WHERE user_id = ?',
+        [COSTO_UPGRADE_COMERCIAL, usuario.id]
+      );
+      return res.status(404).json({ success: false, message: 'No se pudo actualizar la cuenta.' });
+    }
+
+    const walletActualizada = await db.get(
+      'SELECT usdt_balance FROM wallets WHERE user_id = ? LIMIT 1',
+      [usuario.id]
+    );
+
+    return res.json({
+      success: true,
+      message: `¡Cuenta actualizada a ${accountType.toUpperCase()}! Se descontaron ${COSTO_UPGRADE_COMERCIAL.toFixed(2)} USDT.`,
+      saldoUSDT: Number(walletActualizada ? walletActualizada.usdt_balance : 0)
+    });
   } catch (err) {
     console.error('Error en procesarUpgradeComercialHandler:', err);
     return res.status(500).json({ success: false, message: 'Error interno al procesar el upgrade comercial.' });
@@ -1107,28 +1237,10 @@ const procesarUpgradeComercialHandler = async (req, res) => {
 
 app.post('/api/solicitar-comercial', limiterPagos, procesarUpgradeComercialHandler);
 app.post('/api/upgrade-comercial', limiterPagos, procesarUpgradeComercialHandler);
+app.post('/api/upgrade-account', limiterPagos, procesarUpgradeComercialHandler);
 
-app.post('/api/upgrade-account', limiterPagos, async (req, res) => {
-    const telefono = (req.body.telefono || '').trim();
-    const accountType = req.body.accountType;
-    if (!telefono || !accountType) {
-        return res.status(400).json({ success: false, message: 'Faltan datos requeridos.' });
-    }
-    const nuevoLimite = 999999.00;
-    const ahora = new Date().toLocaleString('es-VE', { timeZone: 'America/Caracas' });
+// ==========================================================================
 
-    try {
-        const resultado = await db.run(
-            `UPDATE usuarios SET accountType = ?, dailyLimit = ?, upgradedAt = ? WHERE telefono = ? OR merchant_id = ?`,
-            [accountType, nuevoLimite, ahora, telefono, telefono]
-        );
-        if (resultado.changes === 0) return res.status(404).json({ success: false, message: 'Usuario no encontrado.' });
-        
-        res.json({ success: true, message: `¡Cuenta actualizada a ${accountType.toUpperCase()}!` });
-    } catch (err) {
-        return res.status(500).json({ success: false, message: 'Error en base de datos.' });
-    }
-});
 
 // ==========================================
 // PROCESAR RETIRO DESDE LA WALLET INDIVIDUAL
@@ -1267,11 +1379,19 @@ const enviarPagoHandler = async (req, res) => {
         // Notificar por WhatsApp opcionalmente si está disponible
         await enviarMensajeWhatsappSeguro(
           receptor.telefono,
-          `🟢 *PAGO RECIBIDO*\n\nMonto: ${montoNum.toFixed(2)} USDT\nDe: ${emisor.telefono}\nRef: ${referenciaPago}`
+          `🟢 *PAGO RECIBIDO*
+
+Monto: ${montoNum.toFixed(2)} USDT
+De: ${emisor.telefono}
+Ref: ${referenciaPago}`
         );
         await enviarMensajeWhatsappSeguro(
           emisor.telefono,
-          `🔴 *PAGO ENVIADO*\n\nMonto: ${montoNum.toFixed(2)} USDT\nPara: ${receptor.telefono}\nRef: ${referenciaPago}`
+          `🔴 *PAGO ENVIADO*
+
+Monto: ${montoNum.toFixed(2)} USDT
+Para: ${receptor.telefono}
+Ref: ${referenciaPago}`
         );
 
     await notificarRespaldoPendienteSiAplica(req.body && (req.body.userId || req.body.user_id) || (usuario && usuario.id));
@@ -1362,7 +1482,10 @@ const refPolygon = `POLY-${userWalletInfo.assigned_wallet.slice(-6).toUpperCase(
                 ['binance', comisionAplicar, refPolygon, ahora]
             );
 
-            await enviarMensajeWhatsappSeguro(telReal, `¡RECARGA ACREDITADA CON ÉXITO! 📥\nMonto: $${montoLimpio.toFixed(2)}\nAcreditado: $${montoNetoAcreditar.toFixed(2)}\nRef: ${refPolygon}`);
+            await enviarMensajeWhatsappSeguro(telReal, `¡RECARGA ACREDITADA CON ÉXITO! 📥
+Monto: $${montoLimpio.toFixed(2)}
+Acreditado: $${montoNetoAcreditar.toFixed(2)}
+Ref: ${refPolygon}`);
 
             res.json({ 
                 success: true, 
@@ -1458,37 +1581,57 @@ app.post("/api/wallet-backup/request-code", async (req, res) => {
     const telefonoSession = String((req.body && req.body.telefono) || (req.session && req.session.telefono) || "").trim();
 
     if (!cedulaInput || !correoInput) {
-      return res.status(400).json({ success: false, message: "Debes ingresar tu cédula y tu correo registrado." });
+      return res.status(400).json({ success: false, message: "Paso 1: Ingresa tu cédula y tu correo para solicitar el código." });
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correoInput)) {
+      return res.status(400).json({ success: false, message: "Ingresa un correo electrónico válido para continuar." });
     }
 
-    const sql = telefonoSession
-      ? "SELECT id, telefono, cedula, correo, assigned_wallet, respaldo_completado FROM usuarios WHERE telefono = ? LIMIT 1"
-      : "SELECT id, telefono, cedula, correo, assigned_wallet, respaldo_completado FROM usuarios WHERE UPPER(REPLACE(REPLACE(TRIM(cedula), '-', ''), ' ', '')) = ? AND LOWER(TRIM(correo)) = ? LIMIT 1";
-    const params = telefonoSession ? [telefonoSession] : [cedulaInput, correoInput];
-
-    const user = await db.get(sql, params);
+    let user = null;
+    if (telefonoSession) {
+      user = await db.get(
+        "SELECT id, telefono, cedula, correo, assigned_wallet, respaldo_completado FROM usuarios WHERE telefono = ? LIMIT 1",
+        [telefonoSession]
+      );
+    }
     if (!user) {
-      return res.status(404).json({ success: false, message: "No se encontró la cuenta registrada." });
+      user = await db.get(
+        "SELECT id, telefono, cedula, correo, assigned_wallet, respaldo_completado FROM usuarios WHERE UPPER(REPLACE(REPLACE(TRIM(cedula), '-', ''), ' ', '')) = ? LIMIT 1",
+        [cedulaInput]
+      );
     }
 
-    if (normCedula(user.cedula) !== cedulaInput || normCorreo(user.correo) !== correoInput) {
-      return res.status(403).json({ success: false, message: "La cédula o el correo no coinciden con la cuenta." });
+    if (!user) {
+      return res.status(404).json({ success: false, message: "No se encontró la cuenta registrada. Revisa tu cédula o completa primero el registro." });
+    }
+
+    if (user.cedula && normCedula(user.cedula) !== cedulaInput) {
+      return res.status(403).json({ success: false, message: "La cédula ingresada no coincide con la cuenta registrada." });
+    }
+
+    const correoActual = normCorreo(user.correo);
+    if (!correoActual) {
+      await db.run("UPDATE usuarios SET correo = ? WHERE id = ?", [correoInput, user.id]);
+      user.correo = correoInput;
+    } else if (correoActual !== correoInput) {
+      return res.status(403).json({ success: false, message: "El correo no coincide con el ya vinculado a esta cuenta." });
     }
 
     const code = String(crypto.randomInt(100000, 999999));
     const key = String(user.id || user.telefono);
     walletBackupOtps.set(key, { code, expiresAt: Date.now() + 20 * 60 * 1000, attempts: 0 });
 
-    const texto = "Código de 6 dígitos para respaldar tu frase de 12 palabras: " + code + " (vence en 5 min).";
+    const texto = "Código de 6 dígitos para respaldar tu frase de 12 palabras: " + code + " (vence en 20 min). Paso siguiente: ingrésalo en el panel y pulsa 'Verificar y revelar .txt'.";
     if (typeof enviarMensajeWhatsappSeguro === "function" && user.telefono) {
       await Promise.resolve(enviarMensajeWhatsappSeguro(user.telefono, texto)).catch(() => {});
     }
 
     return res.json({
       success: true,
-      message: "Código de 6 dígitos enviado a tu WhatsApp registrado.",
+      message: "Código de 6 dígitos enviado a tu WhatsApp (" + (user.telefono || "registrado") + "). Paso 2: escríbelo abajo y pulsa 'Verificar y revelar .txt'.",
       assignedWallet: user.assigned_wallet || "",
-      respaldoCompletado: Boolean(user.respaldo_completado)
+      respaldoCompletado: Boolean(user.respaldo_completado),
+      correo: user.correo
     });
   } catch (e) {
     console.error("Error en /api/wallet-backup/request-code:", e);
@@ -1538,13 +1681,6 @@ app.post("/api/wallet-backup/verify-code", async (req, res) => {
       [user.id]
     );
 
-    if (typeof enviarMensajeWhatsappSeguro === "function" && adminWhatsappDestino) {
-      const avisoAdmin =
-        "Usuario verificado y respaldado: " +
-        (user.telefono || user.correo || ("ID " + user.id)) +
-        (user.assigned_wallet ? (" | Cartera: " + user.assigned_wallet) : "");
-      await Promise.resolve(enviarMensajeWhatsappSeguro(adminWhatsappDestino, avisoAdmin)).catch(() => {});
-    }
 
     return res.json({
       success: true,

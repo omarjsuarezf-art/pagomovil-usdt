@@ -19,7 +19,7 @@
     <div class="w-full max-w-md space-y-4">
         
         <!-- CONTENEDOR PRINCIPAL (NACE OCULTO CON 'hidden' PARA EVITAR EL PARPADEO AL CARGAR) -->
-        <div id="contenedorPrincipalPanel" class="hidden glass-card rounded-2xl p-6 shadow-2xl relative space-y-4">
+        <div id="contenedorPrincipalPanel" class="glass-card rounded-2xl p-6 shadow-2xl relative space-y-4">
             
             <!-- HEADER -->
             <div class="flex justify-between items-start">
@@ -35,50 +35,11 @@
             </div>
 
             <!-- ETIQUETA TIPO DE CUENTA -->
-            <div id="badgeAccountType" class="inline-block px-2.5 py-1 rounded-md text-[11px] font-bold tracking-wide uppercase bg-amber-500/20 text-amber-300 border border-amber-500/30">
-                CARGANDO CUENTA...
-            </div>
+            <div id="badgeAccountType" class="inline-block px-2.5 py-1 rounded-md text-[11px] font-bold tracking-wide uppercase bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">CUENTA NATURAL</div>
 
             <!-- ========================================== -->
-            <!-- MURO DE SEGURIDAD: REGISTRO OBLIGATORIO -->
-            <!-- ========================================== -->
-            <div id="seccionRegistroObligatorio" class="hidden bg-slate-900/95 border border-amber-500/40 rounded-xl p-5 space-y-4 shadow-xl">
-                <div class="text-center space-y-1">
-                    <div class="w-12 h-12 bg-amber-500/10 border border-amber-500/30 text-amber-400 rounded-full flex items-center justify-center mx-auto text-xl">
-                        <i class="fa-solid fa-id-card"></i>
-                    </div>
-                    <h2 class="text-sm font-bold text-white">Completa tu Registro de Usuario</h2>
-                    <p class="text-[11px] text-slate-400 leading-snug">
-                        Para habilitar las funciones de pago, recarga y retiros, debes vincular tu cédula y tu billetera oficial en red Polygon.
-                    </p>
-                </div>
-
-                <form id="formRegistroObligatorio" onsubmit="vincularDatosObligatorios(event)" class="space-y-3">
-                    <div>
-                        <label class="block text-[11px] text-slate-400 mb-1">Cédula de Identidad (Titular)</label>
-                        <input type="text" id="regCedula" placeholder="Ej: V12345678" required class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-500 font-mono">
-                    </div>
-
-                    <div>
-                        <label class="block text-[11px] text-slate-400 mb-1">Red de Destino</label>
-                        <select id="regMetodo" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-500">
-                            <option value="polygon">Wallet USDT (Red Polygon - 0x...)</option>
-                        </select>
-                    </div>
-
-                    <div>
-                        <label class="block text-[11px] text-slate-400 mb-1">Dirección de Billetera (Debe empezar por 0x)</label>
-                        <input type="text" id="regCuentaDestino" placeholder="Ej: 0x71C... (Tu dirección de Polygon)" required class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-500 font-mono">
-                    </div>
-
-                    <button type="submit" id="btnGuardarRegistro" class="w-full bg-amber-500 hover:bg-amber-600 text-slate-950 font-black py-2.5 rounded-xl transition text-xs cursor-pointer flex items-center justify-center gap-2 shadow-lg shadow-amber-500/10">
-                        <i class="fa-solid fa-paper-plane"></i> Vincular Datos y Activar Panel
-                    </button>
-                </form>
-            </div>
-
             <!-- CONTENEDOR OPERATIVO -->
-            <div id="bloqueOperativoPanel" class="hidden space-y-4">
+            <div id="bloqueOperativoPanel" class="space-y-4">
                 
                 <!-- TARJETA DE SALDO DISPONIBLE Y ACCIONES -->
                 <div class="bg-slate-900/90 border border-emerald-500/20 rounded-xl p-4 space-y-3">
@@ -118,7 +79,7 @@
 <div id="panelRespaldo12Palabras" class="w-full mb-4 p-4 rounded-2xl bg-slate-900/95 border border-slate-700/80 space-y-3 text-xs text-slate-200">
   <div class="flex items-center justify-between gap-2 flex-wrap">
     <div>
-      <span class="block font-bold text-emerald-400 tracking-wide">FRASE DE 12 PALABRAS PERSONAL</span>
+      <div class="flex items-center gap-2 flex-wrap"><span class="block font-bold text-emerald-400 tracking-wide">FRASE DE 12 PALABRAS PERSONAL</span><span id="badgeUsuarioVerificado12" class="hidden px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">Usuario verificado</span></div>
       <span class="text-[11px] text-slate-400">Verifica tu cédula, correo y código de 6 dígitos por WhatsApp para respaldar</span>
     </div>
     <button type="button" id="btnAbrirVerif12" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs cursor-pointer transition">
@@ -128,25 +89,21 @@
 
   <div id="cajaVerif12" class="hidden p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-2.5">
     <div class="grid grid-cols-1 gap-2">
-      <input type="text" id="wbFrase12" placeholder="1. Palabra o frase de tus 12 palabras (respaldo)" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-slate-100 text-xs">
-<input type="email" id="wbCorreo" placeholder="2. Correo con el que abriste la cuenta" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-slate-100 text-xs">
-      <input type="email" id="wbCorreo" placeholder="2. Correo con el que abriste la cuenta" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-slate-100 text-xs">
-    </div>
-    <div class="flex items-center gap-2 flex-wrap">
-      <button type="button" id="btnEnviarCodigoWb" class="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs cursor-pointer transition">
-        3. Validar respaldo y completar vinculación
-      </button>
-      <input type="text" id="wbCodigoOtp" maxlength="6" placeholder="Código 6 dígitos" class="w-32 px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-slate-100 text-xs">
-      <button type="button" id="btnValidarCodigoWb" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs cursor-pointer transition">
-        Revelar y preparar .txt
-      </button>
-    </div>
-    <div id="wbEstado" class="text-[11px] text-amber-300"></div>
-
-    <div id="wbReveladoBox" class="hidden p-3 rounded-xl bg-slate-900 border border-emerald-700/60 space-y-2 break-all text-[11px]">
-      <div><span class="text-slate-400">Dirección (0x...):</span> <code id="wbAddr" class="text-emerald-300"></code></div>
-      <div><span class="text-slate-400">Frase de 12 palabras:</span> <code id="wbWords" class="text-sky-300"></code></div>
-      <div><span class="text-slate-400">Clave privada:</span> <code id="wbKey" class="text-amber-300"></code></div>
+  <input type="text" id="wbCedula" placeholder="1. Cédula de identidad (Ej: V12345678)" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-slate-100 text-xs">
+  <input type="email" id="wbCorreo" placeholder="2. Correo con el que validaste o vincularás tu cuenta" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-slate-100 text-xs">
+</div>
+<div class="flex items-center gap-2 flex-wrap">
+  <button type="button" id="btnEnviarCodigoWb" class="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs cursor-pointer transition">
+    Solicitar código WhatsApp
+  </button>
+  <input type="text" id="wbCodigoOtp" maxlength="6" placeholder="3. Código de 6 dígitos (WhatsApp)" class="w-48 px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-slate-100 text-xs">
+  <button type="button" id="btnValidarCodigoWb" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs cursor-pointer transition">
+    Verificar y revelar .txt
+  </button>
+</div>
+      <div id="wbEstado" class="hidden text-[11px] font-medium text-emerald-400 pt-1"></div>
+    
+      <div><span class="text-slate-400">Clave privada:</span> <code id="wbKey" class="block break-all text-amber-300 mt-1"></code></div>
       <p class="text-[11px] text-rose-300 leading-snug">
         Aviso importante: al descargar el archivo .txt se ocultará este panel. La pérdida o extravío posterior de tus 12 palabras o clave privada es exclusiva responsabilidad del titular.
       </p>
@@ -155,6 +112,11 @@
       </button>
     </div>
   </div>
+</div>
+<div id="wbPostDescargaBox" class="hidden mt-3 p-3.5 rounded-xl bg-slate-900/95 border border-emerald-500/50 text-xs text-slate-200 space-y-2.5">
+  <div class="font-bold text-emerald-400">Completar registro y vinculación</div>
+  <p id="wbGuiaTexto" class="text-[11px] text-slate-300 leading-relaxed">Ya descargaste tu respaldo de 12 palabras y el panel anterior se ocultó por seguridad. Dirígete al panel anterior para culminar el registro y coloca la frase que desees para cerrar tu validación en el sistema. Si ya realizaste este paso y completaste la vinculación, no vuelvas a hacerlo, ya que tu cuenta se encuentra verificada y lista para operar.</p>
+  <button type="button" id="btnIrRegistroVinculo" onclick="window.location.href='/'" class="inline-flex items-center justify-center px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] transition cursor-pointer">Ir al panel de registro</button>
 </div>
 <script>
 (function(){
@@ -165,135 +127,213 @@
   const revBox = document.getElementById("wbReveladoBox");
   const panelRaiz = document.getElementById("panelRespaldo12Palabras");
 
-  function getTelefonoActual() {
-    try {
-      return localStorage.getItem("telefono") || localStorage.getItem("userPhone") || "";
-    } catch (e) { return ""; }
+  function aplicarEstadoBotonVinculo(vinculado) {
+  const btn = document.getElementById("btnIrRegistroVinculo");
+  const txt = document.getElementById("wbGuiaTexto");
+  if (!btn) return;
+  if (vinculado) {
+    btn.disabled = true;
+    btn.textContent = "Registro y vinculación completados";
+    btn.className = "inline-flex items-center justify-center px-3 py-2 rounded-lg bg-slate-700 text-slate-400 font-bold text-[11px] cursor-not-allowed opacity-70";
+    if (txt) txt.textContent = "Tu respaldo y vinculación ya fueron completados. Dirígete al panel anterior para culminar el registro y coloca la frase que desees para cerrar tu validación en el sistema.";
+  } else {
+    btn.disabled = false;
+    btn.textContent = "Ir al panel de registro";
+    btn.className = "inline-flex items-center justify-center px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] transition cursor-pointer";
+  }
+}
+
+        function congelarRespaldoCompletado() {
+          const badge = document.getElementById("badgeUsuarioVerificado12");
+          if (badge) {
+            badge.classList.remove("hidden");
+            badge.textContent = "Usuario verificado";
+          }
+          const idsCongelar = [
+            "btnAbrirVerif12",
+            "btnEnviarCodigoWb",
+            "btnValidarCodigoWb",
+            "wbCedula",
+            "wbCorreo",
+            "wbCodigoOtp"
+          ];
+          idsCongelar.forEach((id) => {
+            const el = document.getElementById(id);
+            if (el) {
+              el.disabled = true;
+              el.classList.add("opacity-60", "cursor-not-allowed");
+            }
+          });
+        }
+
+        function mostrarGuiaPostDescarga(vinculado = false) {
+  aplicarEstadoBotonVinculo(Boolean(vinculado));
+    const g = document.getElementById("wbPostDescargaBox");
+    if (!g) return;
+    g.classList.remove("hidden");
+    g.style.setProperty("display", "block", "important");
+  }
+
+  function setEstado(msg, ok) {
+    if (!estado) return;
+    estado.className = ok
+      ? "text-[11px] text-emerald-400 font-semibold"
+      : "text-[11px] text-rose-400";
+    estado.textContent = msg;
   }
 
   btnAbrir?.addEventListener("click", () => {
     caja?.classList.toggle("hidden");
   });
 
-    document.getElementById("btnEnviarCodigoWb")?.addEventListener("click", async () => {
-      const frase12 = document.getElementById("wbFrase12")?.value.trim();
-      const correo = document.getElementById("wbCorreo")?.value.trim();
-      const cedula = document.getElementById("regCedula")?.value.trim() || localStorage.getItem("cedula") || "";
-      if (!frase12 || !correo) {
-        if (estado) {
-          estado.className = "text-[11px] text-rose-400";
-          estado.textContent = "Completa tu frase/palabra de 12 palabras y tu correo registrado para respaldar.";
-        }
-        return;
-      }
-      if (estado) {
-        estado.className = "text-[11px] text-amber-300";
-        estado.textContent = "Validando respaldo y vinculación...";
-      }
-      try {
-        const r = await fetch("/api/wallet-backup/request-code", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ cedula, correo, frase12, telefono: getTelefonoActual() })
-        });
-        const d = await r.json();
-        if (estado) {
-          estado.className = d.success ? "text-[11px] text-emerald-400 font-semibold" : "text-[11px] text-rose-400";
-          estado.textContent = d.success ? (d.message || "Respaldo validado y vinculación completada.") : (d.message || "No se pudo completar el respaldo.");
-        }
-        if (d.success && panelRaiz) {
-          panelRaiz.classList.remove("border-slate-700/80");
-          panelRaiz.classList.add("border-emerald-500/80");
-        }
-      } catch (e) {
-        if (estado) {
-          estado.className = "text-[11px] text-rose-400";
-          estado.textContent = "Error de conexión al validar el respaldo.";
-        }
-      }
-    });
+  document.getElementById("btnEnviarCodigoWb")?.addEventListener("click", async () => {
+    const cedula = (document.getElementById("wbCedula")?.value || document.getElementById("reqCedula")?.value || localStorage.getItem("cedula") || "").trim();
+    const correo = (document.getElementById("wbCorreo")?.value || "").trim();
+    if (!cedula || !correo) {
+      setEstado("Ingresa tu cédula y el correo de verificación para solicitar el código por WhatsApp.", false);
+      return;
+    }
+    setEstado("Enviando código de 6 dígitos por WhatsApp...", true);
+    try {
+      const r = await fetch("/api/wallet-backup/request-code", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ cedula, correo })
+      });
+      const txt = await r.text();
+      let d = {};
+      try { d = JSON.parse(txt); } catch (_) { d = { success: false, message: txt || ("HTTP " + r.status) }; }
+      setEstado(d.message || (d.success ? "Código enviado." : "No se pudo enviar el código."), Boolean(d.success));
+    } catch (e) {
+      setEstado("Fallo de red al solicitar código: " + (e && e.message ? e.message : "sin detalle"), false);
+    }
+  });
 
   function asegurarEthers(cb) {
     if (window.ethers) return cb();
     const s = document.createElement("script");
     s.src = "https://cdn.jsdelivr.net/npm/ethers@6.13.2/dist/ethers.umd.min.js";
     s.onload = cb;
-    s.onerror = () => { if (estado) estado.textContent = "No se pudo cargar librería criptográfica."; };
+    s.onerror = () => setEstado("No se pudo cargar la librería criptográfica.", false);
     document.head.appendChild(s);
   }
 
   document.getElementById("btnValidarCodigoWb")?.addEventListener("click", async () => {
-    const cedula = document.getElementById("wbCedula")?.value.trim();
-    const correo = document.getElementById("wbCorreo")?.value.trim();
-    const code = document.getElementById("wbCodigoOtp")?.value.trim();
-    if (estado) estado.textContent = "Validando código de 6 dígitos...";
+    const cedula = (document.getElementById("wbCedula")?.value || document.getElementById("reqCedula")?.value || localStorage.getItem("cedula") || "").trim();
+    const correo = (document.getElementById("wbCorreo")?.value || "").trim();
+    const code = (document.getElementById("wbCodigoOtp")?.value || "").trim();
+    if (!cedula || !correo || !code) {
+      setEstado("Completa cédula, correo y el código de 6 dígitos.", false);
+      return;
+    }
+    setEstado("Validando código de 6 dígitos...", true);
     try {
       const r = await fetch("/api/wallet-backup/verify-code", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ cedula, correo, code, telefono: getTelefonoActual() })
+        body: JSON.stringify({ cedula, correo, code })
       });
-      const d = await r.json();
-      if (!d.success) {
-        if (estado) estado.textContent = d.message || "Código inválido.";
+      const txt = await r.text();
+      let d = {};
+      try { d = JSON.parse(txt); } catch (_) { d = { success: false, message: txt || ("HTTP " + r.status) }; }
+      if (!r.ok || !d.success) {
+        setEstado(d.message || ("Error HTTP " + r.status + " al validar el código."), false);
         return;
       }
       asegurarEthers(() => {
-        const w = ethers.Wallet.createRandom();
-        datosRespaldo = {
-          address: d.assignedWallet || w.address,
-          mnemonic: w.mnemonic ? w.mnemonic.phrase : "",
-          privateKey: w.privateKey
-        };
-        document.getElementById("wbAddr").textContent = datosRespaldo.address;
-        document.getElementById("wbWords").textContent = datosRespaldo.mnemonic;
-        document.getElementById("wbKey").textContent = datosRespaldo.privateKey;
-        revBox?.classList.remove("hidden");
-        if (estado) estado.textContent = "Verificación aprobada. Descarga tu .txt y guárdalo bien.";
+        try {
+          const w = ethers.Wallet.createRandom();
+          datosRespaldo = {
+            address: d.assignedWallet || w.address,
+            mnemonic: w.mnemonic ? w.mnemonic.phrase : "",
+            privateKey: w.privateKey
+          };
+          const elAddr = document.getElementById("wbAddr");
+          const elWords = document.getElementById("wbWords");
+          const elKey = document.getElementById("wbKey");
+          if (elAddr) elAddr.textContent = datosRespaldo.address;
+          if (elWords) elWords.textContent = datosRespaldo.mnemonic;
+          if (elKey) elKey.textContent = datosRespaldo.privateKey;
+          revBox?.classList.remove("hidden");
+          if (panelRaiz) {
+            panelRaiz.classList.remove("border-slate-700/80");
+            panelRaiz.classList.add("border-emerald-500/80");
+          }
+          setEstado("Verificación aprobada. Descarga tu .txt y guárdalo bien.", true);
+        } catch (errWallet) {
+          setEstado("Error generando datos de respaldo: " + errWallet.message, false);
+        }
       });
     } catch (e) {
-      if (estado) estado.textContent = "Error al validar el código.";
+      setEstado("Fallo al validar código: " + (e && e.message ? e.message : "error de conexión"), false);
     }
   });
 
-  document.getElementById("btnDescargarWbTxt")?.addEventListener("click", () => {
-    if (!datosRespaldo) return;
-    const txt = [
-      "RESPALDO PERSONAL DE CARTERA - PAGOMOVIL USDT",
-      "Fecha: " + new Date().toISOString(),
-      "--------------------------------------------------",
-      "Direccion (0x...): " + datosRespaldo.address,
-      "Frase de 12 palabras: " + datosRespaldo.mnemonic,
-      "Clave privada: " + datosRespaldo.privateKey,
-      "--------------------------------------------------",
-      "AVISO: Una vez descargado este archivo se oculta de la pantalla.",
-      "La pérdida posterior de estas 12 palabras o clave privada es exclusiva",
-      "responsabilidad del titular y no puede recuperarse en el sistema."
-    ].join("\n");
-    const blob = new Blob([txt], { type: "text/plain;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "respaldo_12_palabras_" + datosRespaldo.address.slice(2, 8) + ".txt";
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(url);
-      if (typeof window.marcarRespaldoCompletadoUI === "function") window.marcarRespaldoCompletadoUI();
+        document.getElementById("btnDescargarWbTxt")?.addEventListener("click", () => {
+          if (!datosRespaldo) {
+            alert("No hay datos de respaldo cargados para descargar.");
+            return;
+          }
+          const addr = String(datosRespaldo.address || "").trim();
+          const mnem = String(datosRespaldo.mnemonic || "").trim();
+          const pkey = String(datosRespaldo.privateKey || "").trim();
+          const palabrasLimpias = mnem.split(/\s+/).filter(Boolean);
+          if (!/^0x[a-fA-F0-9]{40}$/.test(addr) || palabrasLimpias.length !== 12 || !pkey) {
+            alert("El formato de los datos de respaldo está incompleto o inválido. Verifica antes de descargar.");
+            return;
+          }
+          const listaPalabras = palabrasLimpias.map((pal, idx) => `${idx + 1}. ${pal}`).join("\n");
+          const txt = [
+            "==============================================",
+            "   RESPALDO PERSONAL DE CARTERA - PAGOMOVIL USDT",
+            "==============================================",
+            "Fecha de respaldo : " + new Date().toLocaleString("es-VE", { hour12: false }),
+            "Red / Tipo        : Wallet PagoMovil / USDT",
+            "----------------------------------------------",
+            "DIRECCION PUBLICA (0x...):",
+            addr,
+            "",
+            "FRASE SEMILLA (12 PALABRAS):",
+            palabrasLimpias.join(" "),
+            "",
+            "DETALLE NUMERADO:",
+            listaPalabras,
+            "",
+            "CLAVE PRIVADA:",
+            pkey,
+            "==============================================",
+            "AVISO IMPORTANTE:",
+            "- Guarda este archivo en un lugar seguro y privado.",
+            "- Nunca compartas tu frase de 12 palabras ni tu clave privada.",
+            "- La pérdida o extravío de estos datos es exclusiva responsabilidad del titular.",
+            "=============================================="
+          ].join("\n");
 
-    datosRespaldo = null;
-    document.getElementById("wbAddr").textContent = "";
-    document.getElementById("wbWords").textContent = "";
-    document.getElementById("wbKey").textContent = "";
-    document.getElementById("wbCodigoOtp").value = "";
-    revBox?.classList.add("hidden");
-    caja?.classList.add("hidden");
-    panelRaiz?.classList.add("hidden");
-  });
+          const blob = new Blob([txt], { type: "text/plain;charset=utf-8" });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = "respaldo-12-palabras-pagomovil.txt";
+          try { localStorage.setItem("respaldoListoParaVincular", "1"); } catch (_) {}
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 1500);
+          if (typeof window.ocultarPanel12Respaldo === "function") {
+            window.ocultarPanel12Respaldo();
+          }
+          if (typeof congelarRespaldoCompletado === "function") {
+            congelarRespaldoCompletado();
+          }
+          if (typeof mostrarGuiaPostDescarga === "function") {
+            mostrarGuiaPostDescarga();
+          }
+        });
 })();
 </script>
+
 <!-- WALLET_BACKUP_PANEL_END -->
-<div id="seccionUpgradeComercial" class="hidden">
+<div id="seccionUpgradeComercial" class="">
                     <button onclick="ejecutarUpgradeComercial()" class="w-full bg-amber-500 hover:bg-amber-600 text-slate-950 font-black p-3 rounded-xl transition text-xs flex flex-col items-center justify-center gap-1 shadow-lg shadow-amber-500/10 cursor-pointer">
                         <span>ACTUALIZAR A CUENTA COMERCIAL</span>
                         <span class="text-[10px] font-semibold opacity-90">($5.00 USDT / Transferencias ilimitadas)</span>
@@ -492,6 +532,12 @@
             return tel ? tel.trim() : null;
         }
 
+function obtenerIdentificadorActivo() {
+  const ced = localStorage.getItem('cedula') || localStorage.getItem('usuarioCedula') || localStorage.getItem('userCedula');
+  if (ced && String(ced).trim()) return String(ced).trim();
+  return obtenerTelefonoActivo();
+}
+
         // =========================================================================
         // SEGURIDAD INTELIGENTE: TOLERANCIA DE SEGUNDO PLANO (PARA IR A LA WALLET Y VOLVER)
         // =========================================================================
@@ -515,199 +561,43 @@
 
         // VERIFICACIÓN SILENCIOSA CONSULTANDO AL SERVIDOR
         async function verificarAccesoPanel() {
-            const telefono = obtenerTelefonoActivo();
+            const telefono = obtenerIdentificadorActivo();
             if (!telefono) {
-                window.location.replace('/auth');
+                window.location.replace('/');
                 return false;
             }
 
-            try {
-                const res = await fetch(`/api/saldo/${encodeURIComponent(telefono)}`);
-                const data = await res.json();
+            let data = null;
+      try {
+        const res = await fetch(`/api/saldo/${encodeURIComponent(telefono)}`);
+        data = await res.json();
+      } catch (err) {
+        console.error(err);
+      }
 
-                if (!data.success) {
-                    window.location.replace('/auth');
-                    return false;
-                }
-                return true;
-            } catch (err) {
-                console.error("Error validando acceso:", err);
-                return true;
-            }
-        }
-
-        function toggleSeccionRetiro() {
-            document.getElementById('seccionRetiro').classList.toggle('hidden');
-            document.getElementById('seccionHacerPago').classList.add('hidden');
-        }
-
-        function toggleSeccionHacerPago() {
-            document.getElementById('seccionHacerPago').classList.toggle('hidden');
-            document.getElementById('seccionRetiro').classList.add('hidden');
-        }
-
-        async function ejecutarUpgradeComercial() {
-            const telefono = obtenerTelefonoActivo();
-            if (!telefono) return alert("Sesión no válida.");
-
-            if (!confirm("¿Deseas actualizar tu cuenta a Comercial por $5.00 USDT para tener transferencias ilimitadas y código QR en caja?")) return;
-
-            try {
-                const res = await fetch('/api/upgrade-comercial', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ telefono })
-                });
-                const data = await res.json();
-                if (data.success) {
-                    const merchIdGen = data.merchantId || data.alias || '';
-                    if (merchIdGen) {
-                        localStorage.setItem('merchantId', merchIdGen);
-                    }
-                    alert(`🎉 ¡Felicidades! Tu cuenta ahora es Comercial. Tu ID es ${merchIdGen}`);
-                    location.reload();
-                } else {
-                    alert(`❌ ${data.message || 'No se pudo procesar el cambio.'}`);
-                }
-            } catch (err) {
-                console.error("Error en upgrade:", err);
-                alert("❌ Error de conexión al actualizar la cuenta.");
-            }
-        }
-
-        // CAMBIO DE PIN BLINDADO CON VALIDACIÓN CONTRA EL BACKEND
-        async function cambiarPinSeguridad() {
-            const telefono = obtenerTelefonoActivo();
-            if (!telefono) {
-                alert("⚠️ Teléfono no identificado.");
-                return;
-            }
-
-            const pinActual = prompt("🔒 Ingrese su PIN de seguridad ACTUAL (4 dígitos):");
-            if (!pinActual || pinActual.length !== 4) {
-                alert("Debe ingresar un PIN actual válido de 4 dígitos.");
-                return;
-            }
-
-            const pinNuevo = prompt("🔒 Ingrese su NUEVO PIN de seguridad (4 dígitos):");
-            if (!pinNuevo || pinNuevo.length !== 4) {
-                alert("El nuevo PIN debe ser estrictamente de 4 dígitos.");
-                return;
-            }
-
-            const pinNuevoConfirmar = prompt("🔒 Confirme su NUEVO PIN de seguridad (4 dígitos):");
-            if (pinNuevo !== pinNuevoConfirmar) {
-                alert("❌ Los PINs nuevos no coinciden. Operación cancelada.");
-                return;
-            }
-
-            try {
-                const res = await fetch('/api/cambiar-pin', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        telefono: telefono,
-                        pinActual: pinActual.trim(),
-                        pinNuevo: pinNuevo.trim()
-                    })
-                });
-
-                const data = await res.json();
-                alert(data.message || (data.success ? "¡PIN cambiado con éxito!" : "Error al cambiar el PIN."));
-            } catch (err) {
-                console.error('Error al cambiar el PIN:', err);
-                alert("Error de conexión al intentar cambiar el PIN.");
-            }
-        }
-
-        // VINCULAR DATOS OBLIGATORIOS (CÉDULA Y WALLET POLYGON)
-        async function vincularDatosObligatorios(e) {
-            e.preventDefault();
-            const telefono = obtenerTelefonoActivo();
-            if (!telefono) {
-                alert("⚠️ Sesión no identificada.");
-                return;
-            }
-
-            const cedulaTitular = document.getElementById('regCedula').value.trim();
-            const metodo = document.getElementById('regMetodo').value;
-            const cuentaDestino = document.getElementById('regCuentaDestino').value.trim();
-
-            if (!cuentaDestino.toLowerCase().startsWith('0x') || cuentaDestino.length < 40) {
-                alert("❌ DIRECCIÓN INVÁLIDA:\n\nLa dirección de tu billetera en red Polygon DEBE empezar obligatoriamente por '0x'.");
-                return;
-            }
-
-            const btn = document.getElementById('btnGuardarRegistro');
-            btn.disabled = true;
-            btn.innerText = "Verificando y guardando...";
-
-            try {
-                const res = await fetch('/api/registrar-metodos', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        telefono,
-                        cedulaTitular,
-                        metodo,
-                        cuentaDestino
-                    })
-                });
-
-                const data = await res.json();
-
-                if (data.success) {
-                    alert("✅ ¡Registro completado con éxito!");
-                    cargarDatosPanel();
-                } else {
-                    alert(`❌ ${data.message || 'No se pudieron vincular los datos.'}`);
-                    btn.disabled = false;
-                    btn.innerText = "Vincular Datos y Activar Panel";
-                }
-            } catch (err) {
-                console.error("Error al registrar datos:", err);
-                alert("❌ Error de conexión al registrar los datos.");
-                btn.disabled = false;
-                btn.innerText = "Vincular Datos y Activar Panel";
-            }
-        }
-
-        async function cargarDatosPanel() {
-            const autorizado = await verificarAccesoPanel();
-            if (!autorizado) return;
-
-            const telefono = obtenerTelefonoActivo();
-
-            try {
-                const res = await fetch(`/api/saldo/${encodeURIComponent(telefono)}`);
-                const data = await res.json();
-                
-                if (data.success) {
-                    const contenedorPrincipal = document.getElementById('contenedorPrincipalPanel');
-        if (data && data.respaldoCompletado) {
+      if (data && data.success) {
+        const contenedorPrincipal = document.getElementById('contenedorPrincipalPanel');
+        if (data.respaldoCompletado) {
+          if (typeof mostrarGuiaPostDescarga === "function") mostrarGuiaPostDescarga(Boolean(data.metodoVinculado));
           window.__pmRespaldoCompletado = true;
           try { localStorage.setItem('pm_12pal_verificado_v1', '1'); } catch (e) {}
-          if (typeof window.ocultarPanel12Respaldo === "function") window.ocultarPanel12Respaldo();
+        } else {
+          window.__pmRespaldoCompletado = false;
+          try { localStorage.removeItem('pm_12pal_verificado_v1'); } catch (e) {}
+          if (typeof window.mostrarPanel12Respaldo === "function") window.mostrarPanel12Respaldo();
         }
-                    if (contenedorPrincipal) contenedorPrincipal.classList.remove('hidden');
+        if (contenedorPrincipal) contenedorPrincipal.classList.remove('hidden');
+const bloqueOperativo = document.getElementById('bloqueOperativoPanel');
 
-                    const seccionRegistro = document.getElementById('seccionRegistroObligatorio');
-                    const bloqueOperativo = document.getElementById('bloqueOperativoPanel');
+        if (!data.metodoVinculado) {
+          const seccionRegistro = document.getElementById('seccionRegistro');
 
-                    if (!data.metodoVinculado) {
-                        if (seccionRegistro) seccionRegistro.classList.remove('hidden');
-                        if (bloqueOperativo) bloqueOperativo.classList.add('hidden');
-                        
-                        const badge = document.getElementById('badgeAccountType');
-                        badge.className = "inline-block px-2.5 py-1 rounded-md text-[11px] font-bold tracking-wide uppercase bg-rose-500/20 text-rose-300 border border-rose-500/30";
-                        badge.innerText = "REGISTRO INCOMPLETO (PENDIENTE CÉDULA Y WALLET)";
-                        return;
-                    } else {
-                        if (seccionRegistro) seccionRegistro.classList.add('hidden');
-                        if (bloqueOperativo) bloqueOperativo.classList.remove('hidden');
-                    }
+        }
+        if (bloqueOperativo) bloqueOperativo.classList.remove('hidden');
 
-                    document.getElementById('balanceUSDT').innerText = parseFloat(data.saldoUSDT).toFixed(2);
+
+        const saldoEl = document.getElementById('balanceUSDT');
+        if (saldoEl) saldoEl.innerText = (parseFloat(data.saldoUSDT) || 0).toFixed(2);
                     
                     const badge = document.getElementById('badgeAccountType');
                     const seccionUpgrade = document.getElementById('seccionUpgradeComercial');
@@ -720,17 +610,12 @@
                     if (esComercialActivo) {
                         badge.className = "inline-block px-2.5 py-1 rounded-md text-[11px] font-bold tracking-wide uppercase bg-amber-500/20 text-amber-300 border border-amber-500/30";
                         badge.innerText = "CUENTA COMERCIAL (SIN LÍMITE)";
-                        if (seccionUpgrade) seccionUpgrade.classList.add('hidden');
-                        
-                        if (seccionQr) seccionQr.classList.remove('hidden');
-                        if (seccionHistorial) seccionHistorial.classList.remove('hidden');
-
-                        merchantIdActual = data.merchantId || merchSaved || `MERCHANT-${telefono.slice(-6)}`;
-                        document.getElementById('txtIdComercio').innerText = `ID Comercio: ${merchantIdActual}`;
+                        if (seccionUpgrade) seccionUpgrade.classList.remove('hidden');
+        }
                         
                         const payloadQr = `PMUSDT:${merchantIdActual}`;
                         const container = document.getElementById('qrComercioContainer');
-                        container.innerHTML = ''; 
+        if (container) container.innerHTML = '';
 
                         if (typeof QRCode === 'function') {
                             try {
@@ -771,26 +656,22 @@
                         if (!intervaloHistorial) {
                             intervaloHistorial = setInterval(cargarHistorial, 5000);
                         }
-                    } else {
-                        badge.className = "inline-block px-2.5 py-1 rounded-md text-[11px] font-bold tracking-wide uppercase bg-blue-500/20 text-blue-300 border border-blue-500/30";
-                        badge.innerText = `CUENTA NATURAL (LÍMITE $${data.dailyLimit || 1000} USDT)`;
-                        
-                        if (seccionUpgrade) seccionUpgrade.classList.remove('hidden');
-                        if (seccionQr) seccionQr.classList.add('hidden');
-                        if (seccionHistorial) seccionHistorial.classList.add('hidden');
-                        
-                        if (intervaloHistorial) {
-                            clearInterval(intervaloHistorial);
-                            intervaloHistorial = null;
-                        }
-                    }
-                }
-            } catch (e) {
-                console.error("Error al cargar datos:", e);
-            }
-        }
 
-        function renderizarFallbackQR(payload) {
+        if (!esComercialActivo) {
+          badge.className = "inline-block px-2.5 py-1 rounded-md text-[11px] font-bold tracking-wide uppercase bg-blue-500/20 text-blue-300 border border-blue-500/30";
+          badge.innerText = `CUENTA NATURAL (LÍMITE ${data.dailyLimit || 1000} USDT)`;
+          if (seccionUpgrade) seccionUpgrade.classList.remove('hidden');
+          if (seccionQr) seccionQr.classList.add('hidden');
+          if (seccionHistorial) seccionHistorial.classList.add('hidden');
+          if (intervaloHistorial) {
+            clearInterval(intervaloHistorial);
+            intervaloHistorial = null;
+          }
+        }
+      }
+
+}
+    function renderizarFallbackQR(payload) {
             const container = document.getElementById('qrComercioContainer');
             const fallbackUrl = `https://api.qrserver.com/v1/create-qr-code/?size=400x400&data=${encodeURIComponent(payload)}&ecc=H`;
             container.innerHTML = `<img src="${fallbackUrl}" alt="QR Comercio" class="w-full h-full object-contain rounded-lg" />`;
@@ -903,7 +784,7 @@
         }
 
         async function cargarHistorial() {
-            const telefono = obtenerTelefonoActivo();
+            const telefono = obtenerIdentificadorActivo();
             if (!telefono) return;
 
             try {
@@ -940,7 +821,7 @@
         }
 
         async function descargarReporteComercial() {
-            const telefono = obtenerTelefonoActivo();
+            const telefono = obtenerIdentificadorActivo();
             if (!telefono) return alert("Sesión no válida.");
 
             try {
@@ -1018,7 +899,7 @@
             const plataforma = document.getElementById('tipoExchange').value;
             const direccionDestino = document.getElementById('destinoRetiro').value.trim();
             const monto = parseFloat(document.getElementById('montoRetiro').value);
-            const telefono = obtenerTelefonoActivo();
+            const telefono = obtenerIdentificadorActivo();
 
             if (!direccionDestino || !monto || monto <= 0) return alert('⚠️ Revisa los datos del retiro.');
 
@@ -1046,21 +927,21 @@
                 const data = await res.json();
 
                 if (data.success) {
-                    alert(`✅ ${data.message}`);
+        alert(`${data.message}`);
                     document.getElementById('formRetiro').reset();
                     toggleSeccionRetiro();
                     cargarDatosPanel();
                 } else {
-                    alert(`❌ ${data.message}`);
+                    alert(`Error: ${data.message}`);
                 }
             } catch (err) {
-                alert('❌ Error al procesar el retiro.');
+                alert('Error al procesar el retiro.');
             }
         }
 
         async function procesarEnvioPago(e) {
             e.preventDefault();
-            const telefonoEmisor = obtenerTelefonoActivo();
+            const telefonoEmisor = obtenerIdentificadorActivo();
             const telefonoComercio = document.getElementById('telefonoDestino').value.trim();
             const monto = document.getElementById('montoUSDT').value;
 
@@ -1081,24 +962,41 @@
                     toggleSeccionHacerPago();
                     cargarDatosPanel();
                 } else {
-                    alert(`❌ ${data.message}`);
+                    alert(`Error: ${data.message}`);
                 }
             } catch (err) {
                 alert("Error procesando el pago.");
             }
         }
 
-        function cerrarSesion() {
+        function toggleSeccionRetiro() {
+  const el = document.getElementById("seccionRetiro");
+  const pago = document.getElementById("seccionHacerPago");
+  if (pago) pago.classList.add("hidden");
+  if (el) el.classList.toggle("hidden");
+}
+
+function toggleSeccionHacerPago() {
+  const el = document.getElementById("seccionHacerPago");
+  const retiro = document.getElementById("seccionRetiro");
+  if (retiro) retiro.classList.add("hidden");
+  if (el) el.classList.toggle("hidden");
+}
+
+function cerrarSesion() {
             localStorage.removeItem('userPhone');
             localStorage.removeItem('telefonoUsuario');
             localStorage.removeItem('usuarioTelefono');
             localStorage.removeItem('merchantId');
             sessionStorage.clear();
-            window.location.replace('/auth');
+            window.location.replace('/');
         }
 
-        window.onload = cargarDatosPanel;
-    </script>
+        window.cargarDatosPanel = verificarAccesoPanel;
+  window.cerrarSesion = cerrarSesion;
+  window.toggleSeccionRetiro = toggleSeccionRetiro;
+  window.toggleSeccionHacerPago = toggleSeccionHacerPago;
+</script>
 
 <!-- CASILLA COMPROBANTE DE RETIRO AL PIE DE PAGINA -->
 <script>
@@ -1162,7 +1060,7 @@
 
 
 <script>
-(function(){
+(function() {
   const KEY_BASE = "pm_12pal_verificado_v1";
   function estaRespaldado() {
     if (window.__pmRespaldoCompletado === true) return true;
@@ -1177,6 +1075,7 @@
     try { localStorage.setItem(KEY_BASE, "1"); } catch (e) {}
   }
   function ocultarPanel() {
+    marcarRespaldado();
     const box = document.getElementById("panelRespaldo12Palabras");
     if (box) {
       box.classList.add("hidden");
@@ -1187,46 +1086,118 @@
       estado.textContent = "Verificado y respaldado.";
     }
   }
-  window.ocultarPanel12Respaldo = ocultarPanel;
   function mostrarPanel() {
-    if (estaRespaldado()) {
-      ocultarPanel();
-      return;
-    }
     const box = document.getElementById("panelRespaldo12Palabras");
     if (box) {
       box.classList.remove("hidden");
       box.style.removeProperty("display");
     }
   }
-  document.addEventListener("DOMContentLoaded", function(){
-    if (estaRespaldado()) ocultarPanel();
+  window.ocultarPanel12Respaldo = ocultarPanel;
+  window.mostrarPanel12Respaldo = mostrarPanel;
+
+  document.addEventListener("DOMContentLoaded", function() {
+    if (!estaRespaldado()) mostrarPanel();
   });
-  document.addEventListener("click", function(ev){
-    const t = ev.target;
-    if (!t) return;
-    if (t.id === "btnValidarCodigoWb" || (t.closest && t.closest("#btnValidarCodigoWb"))) {
-      if (!estaRespaldado()) {
-        setTimeout(mostrarPanel, 150);
-        setTimeout(mostrarPanel, 600);
-      }
-    }
-    if (t.id === "btnDescargarWbTxt" || (t.closest && t.closest("#btnDescargarWbTxt"))) {
-      marcarRespaldado();
-      setTimeout(ocultarPanel, 250);
-      setTimeout(ocultarPanel, 800);
-      let aviso = document.getElementById("avisoRespaldoCulminarSesion");
-      if (!aviso) {
-        aviso = document.createElement("div");
-        aviso.id = "avisoRespaldoCulminarSesion";
-        aviso.className = "w-full mb-4 p-4 rounded-2xl bg-emerald-950/70 border border-emerald-500/40 text-xs text-emerald-100 space-y-1";
-        aviso.innerHTML = "<div class='font-bold text-emerald-300'>Respaldo descargado y guardado</div><div>Tu frase de 12 palabras ya quedo respaldada. Para culminar tu registro afuera (correo, exchange y palabra aleatoria), pulsa <strong>Cerrar Sesion</strong> arriba cuando estes listo o deja correr el cierre automatico por inactividad de 10 minutos. Tu cuenta pasara a verde al completar esos 3 datos afuera.</div>";
-        const host = document.getElementById("bloqueOperativoPanel") || document.getElementById("contenedorPrincipalPanel") || document.body;
-        host.prepend(aviso);
-      }
-    }
-  }, true);
 })();
+async function ejecutarUpgradeComercial() {
+  const telefono = typeof obtenerIdentificadorActivo === "function"
+    ? obtenerIdentificadorActivo()
+    : (localStorage.getItem("userPhone") || localStorage.getItem("usuarioTelefono") || "").trim();
+
+  if (!telefono) {
+    alert("No se detectó una sesión activa para actualizar a cuenta comercial.");
+    return;
+  }
+
+  const confirmar = confirm("¿Confirmas actualizar a Cuenta Comercial por $5.00 USDT?");
+  if (!confirmar) return;
+
+  try {
+    const res = await fetch("/api/upgrade-comercial", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ telefono, userPhone: telefono, accountType: "comercial" })
+    });
+    const data = await res.json();
+    if (!res.ok || !data.success) {
+      alert(data.message || "No se pudo completar la actualización a cuenta comercial.");
+      return;
+    }
+    if (data.merchantId) {
+      localStorage.setItem("merchantId", String(data.merchantId));
+    }
+    alert(data.message || "Cuenta comercial activada con éxito.");
+    if (typeof cargarDatosPanel === "function") cargarDatosPanel();
+  } catch (err) {
+    alert("Error de conexión al procesar la cuenta comercial.");
+  }
+}
+
+async function cambiarPinSeguridad() {
+  const telefono = typeof obtenerIdentificadorActivo === "function"
+    ? obtenerIdentificadorActivo()
+    : (localStorage.getItem("userPhone") || localStorage.getItem("usuarioTelefono") || "").trim();
+
+  if (!telefono) {
+    alert("No se detectó el teléfono de la sesión activa.");
+    return;
+  }
+
+  const pinActualInput = prompt("Ingresa tu PIN actual de 4 dígitos para cambiarlo (o déjalo vacío si usarás validación alternativa):");
+  if (pinActualInput === null) return;
+  const pinActual = pinActualInput.trim();
+
+  let ultimos4Cedula = "";
+  let correo = "";
+
+  if (!pinActual) {
+    const ced4Input = prompt("Ingresa los últimos 4 dígitos de tu cédula:");
+    if (ced4Input === null) return;
+    ultimos4Cedula = ced4Input.replace(/\D/g, "").trim();
+
+    const correoInput = prompt("Ingresa tu correo electrónico registrado:");
+    if (correoInput === null) return;
+    correo = correoInput.trim().toLowerCase();
+  }
+
+  const pinNuevoInput = prompt("Ingresa tu nuevo PIN de seguridad (4 dígitos):");
+  if (pinNuevoInput === null) return;
+  const pinNuevo = pinNuevoInput.trim();
+
+  if (!/^\d{4}$/.test(pinNuevo)) {
+    alert("El nuevo PIN debe tener exactamente 4 dígitos numéricos.");
+    return;
+  }
+
+  try {
+    const res = await fetch("/api/cambiar-pin", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        telefono,
+        telefonoUsuario: telefono,
+        pinActual,
+        pinNuevo,
+        ultimos4Cedula,
+        correo
+      })
+    });
+    const data = await res.json();
+    if (!res.ok || !data.success) {
+      alert(data.message || "No se pudo actualizar el PIN de seguridad.");
+      return;
+    }
+    alert(data.message || "PIN de seguridad actualizado correctamente.");
+  } catch (err) {
+    alert("Error de conexión al intentar cambiar el PIN.");
+  }
+}
+
+window.ejecutarUpgradeComercial = ejecutarUpgradeComercial;
+window.cambiarPinSeguridad = cambiarPinSeguridad;
 </script>
+
+
 </body>
 </html>
