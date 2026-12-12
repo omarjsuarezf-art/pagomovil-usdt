@@ -121,7 +121,7 @@ Ingresar con PIN de Seguridad
                 </div>
           <div>
             <label class="block text-xs font-medium text-slate-400 mb-1">Frase de 12 palabras / Clave aleatoria del titular</label>
-            <input type="text" id="frase12Vinculo" disabled readonly placeholder="Bloqueada afuera: respalda y descarga tus 12 palabras dentro del panel" class="w-full px-4 py-2 bg-slate-900/70 border border-slate-800 rounded-xl text-sm text-slate-500 cursor-not-allowed select-none">
+            <input type="text" id="frase12Vinculo" disabled readonly disabled readonly placeholder="Bloqueada afuera: respalda y descarga tus 12 palabras dentro del panel" class="w-full px-4 py-2 bg-slate-900/70 border border-slate-800 rounded-xl text-sm text-slate-500 cursor-not-allowed select-none">
           </div>
                 <button type="button" id="btnVincularMetodo" disabled onclick="registrarMetodoPago()" class="w-full bg-slate-700 text-slate-400 font-bold py-2.5 rounded-xl text-sm transition duration-200 shadow-md cursor-not-allowed opacity-70">
                 Vincular de Forma Segura
@@ -306,6 +306,7 @@ Ingresar con PIN de Seguridad
 
         // INICIO LIMPIO: Sin localStorage forzado que pegue números
         window.addEventListener('DOMContentLoaded', () => {
+  if (typeof congelarCamposVinculoAuth === "function" && localStorage.getItem("respaldoListoParaVincular") !== "1") congelarCamposVinculoAuth();
             const inputTel = document.getElementById('telefono');
             if (inputTel) inputTel.value = '';
             const inputPin = document.getElementById('pinSeguridad');
@@ -345,34 +346,36 @@ function congelarCamposVinculoAuth() {
 }
 
 
-function desbloquearCamposVinculoAuth() {
-  const sel = document.getElementById('metodoSelect');
-  if (sel) {
-    sel.disabled = false;
-    sel.classList.remove('opacity-60', 'cursor-not-allowed');
+  function desbloquearCamposVinculoAuth() {
+    if (localStorage.getItem("vinculoCompletadoGlobal") === "1" || localStorage.getItem("pagomovil_vinculacion_completada") === "1") {
+      congelarCamposVinculoAuth();
+      return;
+    }
+    const sel = document.getElementById('metodoSelect');
+    if (sel) {
+      sel.disabled = false;
+      sel.classList.remove('opacity-60', 'cursor-not-allowed');
+    }
+    const cta = document.getElementById('cuentaDestino');
+    if (cta) {
+      cta.disabled = false; cta.readOnly = false;
+      cta.placeholder = 'tucuenta@correo.com o 0x...';
+      cta.classList.remove('cursor-not-allowed', 'select-none', 'bg-slate-900/70', 'border-slate-800', 'text-slate-500');
+      cta.classList.add('bg-slate-950', 'border-slate-700', 'text-white');
+    }
+    const input = document.getElementById('frase12Vinculo');
+    if (input) {
+      input.disabled = false; input.readOnly = false;
+      input.placeholder = 'Coloca cualquiera de las 12 palabras de tu respaldo';
+      input.classList.remove('cursor-not-allowed', 'select-none', 'bg-slate-900/70', 'text-slate-500');
+      input.classList.add('bg-slate-950', 'text-white');
+    }
+    const btn = document.getElementById('btnVincularMetodo');
+    if (btn) {
+      btn.disabled = false;
+      btn.className = 'w-full bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-bold py-2.5 rounded-xl text-sm transition duration-200 shadow-md cursor-pointer';
+    }
   }
-  const cta = document.getElementById('cuentaDestino');
-  if (cta) {
-    cta.disabled = false;
-    cta.readOnly = false;
-    cta.placeholder = 'tucuenta@correo.com o 0x...';
-    cta.classList.remove('cursor-not-allowed', 'select-none', 'bg-slate-900/70', 'border-slate-800', 'text-slate-500');
-    cta.classList.add('bg-slate-950', 'border-slate-700', 'text-white');
-  }
-  const input = document.getElementById('frase12Vinculo');
-  if (input) {
-    input.disabled = false;
-    input.readOnly = false;
-    input.placeholder = 'Coloca cualquiera de las 12 palabras de tu respaldo';
-    input.classList.remove('cursor-not-allowed', 'select-none', 'bg-slate-900/70', 'text-slate-500');
-    input.classList.add('bg-slate-950', 'text-white');
-  }
-  const btn = document.getElementById('btnVincularMetodo');
-  if (btn) {
-    btn.disabled = false;
-    btn.className = 'w-full bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-bold py-2.5 rounded-xl text-sm transition duration-200 shadow-md cursor-pointer';
-  }
-}
 
 async function evaluarEstadoFrase12Vinculo() {
   const input = document.getElementById('frase12Vinculo');
@@ -382,44 +385,48 @@ async function evaluarEstadoFrase12Vinculo() {
     congelarCamposVinculoAuth();
     return;
   }
-  if (localStorage.getItem("respaldoListoParaVincular") === "1" && localStorage.getItem("vinculoCompletadoGlobal") !== "1") {
-    desbloquearCamposVinculoAuth();
-  }
-  if (!tel) return;
-  try {
-    const r = await fetch('/api/wallet-backup/status/' + encodeURIComponent(tel));
-    const d = await r.json();
-    if (d && d.success && d.respaldado) {
-      if (localStorage.getItem("vinculoCompletado_" + tel) === "1") {
-        congelarCamposVinculoAuth();
-        return;
-      }
-      input.disabled = false;
-      input.readOnly = false;
-      input.classList.remove('cursor-not-allowed', 'select-none', 'bg-slate-900/70', 'text-slate-500');
-      input.classList.add('bg-slate-950', 'text-white');
-      input.placeholder = 'Coloca cualquiera de las 12 palabras de tu respaldo';
-        const sel = document.getElementById('metodoSelect');
-        if (sel) {
-          sel.disabled = false;
-          sel.classList.remove('opacity-60', 'cursor-not-allowed');
-        }
-        const cta = document.getElementById('cuentaDestino');
-        if (cta) {
-          cta.disabled = false;
-          cta.readOnly = false;
-          cta.placeholder = 'tucuenta@correo.com o 0x...';
-          cta.classList.remove('cursor-not-allowed', 'select-none', 'bg-slate-900/70', 'border-slate-800', 'text-slate-500');
-          cta.classList.add('bg-slate-950', 'border-slate-700', 'text-white');
-        }
-        const btn = document.getElementById('btnVincularMetodo');
-        if (btn) {
-          btn.disabled = false;
-          btn.className = 'w-full bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-bold py-2.5 rounded-xl text-sm transition duration-200 shadow-md cursor-pointer';
-        }
+    input.disabled = true;
+    input.readOnly = true;
+    input.setAttribute("disabled", "disabled");
+    input.setAttribute("readonly", "readonly");
+    input.classList.add("cursor-not-allowed", "select-none", "opacity-60");
+    if (localStorage.getItem("vinculoCompletado_" + tel) === "1" || localStorage.getItem("pagomovil_vinculacion_completada") === "1" || localStorage.getItem("vinculoCompletadoGlobal") === "1") {
+      congelarCamposVinculoAuth();
+      return;
     }
-  } catch (_) {}
-}
+    if (localStorage.getItem("respaldoListoParaVincular") === "1") {
+      desbloquearCamposVinculoAuth();
+    } else {
+      congelarCamposVinculoAuth();
+    }
+    if (!tel) return;
+    try {
+      const r = await fetch('/api/wallet-backup/status/' + encodeURIComponent(tel));
+      const d = await r.json();
+      if (d && d.success && d.respaldado) {
+        if (localStorage.getItem("vinculoCompletado_" + tel) === "1" || localStorage.getItem("pagomovil_vinculacion_completada") === "1") {
+          congelarCamposVinculoAuth();
+          return;
+        }
+        if (localStorage.getItem("respaldoListoParaVincular") === "1") {
+          const sel = document.getElementById('metodoSelect');
+          if (sel) { sel.disabled = false; sel.classList.remove('opacity-60', 'cursor-not-allowed'); }
+          const cta = document.getElementById('cuentaDestino');
+          if (cta) {
+            cta.disabled = false; cta.readOnly = false;
+            cta.placeholder = 'tucuenta@correo.com o 0x...';
+            cta.classList.remove('cursor-not-allowed', 'select-none', 'bg-slate-900/70', 'border-slate-800', 'text-slate-500');
+            cta.classList.add('bg-slate-950', 'border-slate-700', 'text-white');
+          }
+          const btn = document.getElementById('btnVincularMetodo');
+          if (btn) {
+            btn.disabled = false;
+            btn.className = 'w-full bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-bold py-2.5 rounded-xl text-sm transition duration-200 shadow-md cursor-pointer';
+          }
+        }
+      }
+    } catch (_) {}
+  }
 window.addEventListener('DOMContentLoaded', () => {
   evaluarEstadoFrase12Vinculo();
   setTimeout(evaluarEstadoFrase12Vinculo, 800);
@@ -844,6 +851,21 @@ async function cambiarVista(vistaId) {
                 if (data.success) {
                     alerta.className = 'text-center text-xs p-2 rounded-lg bg-emerald-950 text-emerald-300 border border-emerald-800 block';
                     alerta.innerText = '¡Monedero validado con éxito! Ya estás en verde para operar. Redirigiendo al panel...';
+          try { localStorage.setItem('pagomovil_vinculacion_completada','1'); localStorage.setItem('pagomovil_usuario_verificado','1'); if (telefono) { localStorage.setItem('vinculoCompletado_'+telefono,'1'); localStorage.setItem('usuarioVerificado_'+telefono,'1'); } } catch(_){}
+          if (typeof congelarCamposVinculoAuth === 'function') congelarCamposVinculoAuth();
+          setTimeout(() => { window.location.href = '/panel'; }, 650);
+          try {
+            localStorage.setItem('pagomovil_vinculacion_completada', '1');
+            localStorage.setItem('pagomovil_usuario_verificado', '1');
+            if (telefono) {
+              localStorage.setItem('vinculoCompletado_' + telefono, '1');
+              localStorage.setItem('usuarioVerificado_' + telefono, '1');
+            }
+          } catch (_) {}
+          if (typeof congelarCamposVinculoAuth === 'function') congelarCamposVinculoAuth();
+          setTimeout(() => { window.location.href = '/panel'; }, 650);
+          document.querySelectorAll('#formVincularMetodo button, #formVincularMetodo input, #formVincularMetodo select').forEach(el => { el.disabled = true; el.classList.add('opacity-60', 'cursor-not-allowed'); });
+          document.querySelectorAll('button').forEach(btn => { if (/vincular/i.test(btn.textContent || '')) { btn.disabled = true; btn.classList.add('opacity-60', 'cursor-not-allowed'); } });
           setTimeout(() => { window.location.href = '/panel'; }, 800);
                     alertaBloqueo?.classList.add('hidden');
                 } else {
@@ -1066,6 +1088,26 @@ document.addEventListener('DOMContentLoaded', () => {
   function aplicarEstadoRespaldoUI(respaldado) {
     const panelEl = document.getElementById("bloqueRespaldo12Panel");
     const badgeEl = document.getElementById("estadoRespaldo12Badge");
+    const yaVerificado = localStorage.getItem("vinculoCompletadoGlobal") === "1" || localStorage.getItem("pagomovil_vinculacion_completada") === "1";
+    if (yaVerificado) {
+      if (panelEl) {
+        panelEl.style.display = "none";
+        panelEl.querySelectorAll("input, select, button").forEach((el) => {
+          el.disabled = true;
+        });
+      }
+      document.querySelectorAll("button").forEach((btn) => {
+        if ((btn.textContent || "").trim() === "Verificar y respaldar") {
+          btn.disabled = true;
+          btn.classList.add("opacity-60", "cursor-not-allowed");
+        }
+      });
+      if (badgeEl) {
+        badgeEl.textContent = "Usuario verificado";
+        badgeEl.style.color = "#34d399";
+      }
+      return;
+    }
     if (!panelEl) return;
     if (respaldado) {
       if (badgeEl) {
@@ -1115,7 +1157,8 @@ document.addEventListener('DOMContentLoaded', () => {
     } catch (e) {}
     if (msgEl) {
       msgEl.style.color = "#38bdf8";
-      msgEl.textContent = "Frase de 12 palabras generada y descargada. Solicita y confirma tu código para consolidar el respaldo.";
+      window.__respaldo12Descargado = true;
+          msgEl.textContent = "Frase de 12 palabras generada y descargada. Solicita y confirma tu código para consolidar el respaldo.";
     }
   };
 
@@ -1218,7 +1261,7 @@ document.addEventListener('DOMContentLoaded', () => {
     sincronizarRespaldoDesdeServidor();
   });
 })();
-</script>
 
+  </script>
 </body>
 </html>

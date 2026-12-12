@@ -144,27 +144,34 @@
 }
 
         function congelarRespaldoCompletado() {
-          const badge = document.getElementById("badgeUsuarioVerificado12");
-          if (badge) {
-            badge.classList.remove("hidden");
-            badge.textContent = "Usuario verificado";
-          }
-          const idsCongelar = [
-            "btnAbrirVerif12",
-            "btnEnviarCodigoWb",
-            "btnValidarCodigoWb",
-            "wbCedula",
-            "wbCorreo",
-            "wbCodigoOtp"
-          ];
-          idsCongelar.forEach((id) => {
-            const el = document.getElementById(id);
-            if (el) {
-              el.disabled = true;
-              el.classList.add("opacity-60", "cursor-not-allowed");
-            }
-          });
+        const badge = document.getElementById("badgeUsuarioVerificado12");
+        if (badge) {
+          badge.classList.remove("hidden");
+          badge.style.display = "inline-flex";
+          badge.textContent = "Usuario verificado";
         }
+        const cajaEl = document.getElementById("cajaVerif12");
+        if (cajaEl) {
+          cajaEl.classList.add("hidden");
+          cajaEl.style.display = "none";
+        }
+        const idsCongelar = [
+          "btnAbrirVerif12",
+          "btnEnviarCodigoWb",
+          "btnValidarCodigoWb",
+          "wbCedula",
+          "wbCorreo",
+          "wbCodigoOtp"
+        ];
+        idsCongelar.forEach((id) => {
+          const el = document.getElementById(id);
+          if (el) {
+            el.disabled = true;
+            el.setAttribute("disabled", "true");
+            el.classList.add("opacity-60", "cursor-not-allowed", "pointer-events-none");
+          }
+        });
+      }
 
         function mostrarGuiaPostDescarga(vinculado = false) {
   aplicarEstadoBotonVinculo(Boolean(vinculado));
@@ -183,8 +190,12 @@
   }
 
   btnAbrir?.addEventListener("click", () => {
-    caja?.classList.toggle("hidden");
-  });
+          if (btnAbrir.disabled) return;
+          if (!caja) return;
+          const abrir = caja.classList.contains("hidden");
+          caja.classList.toggle("hidden");
+          caja.style.display = abrir ? "block" : "none";
+        });
 
   document.getElementById("btnEnviarCodigoWb")?.addEventListener("click", async () => {
     const cedula = (document.getElementById("wbCedula")?.value || document.getElementById("reqCedula")?.value || localStorage.getItem("cedula") || "").trim();
@@ -1198,6 +1209,91 @@ window.ejecutarUpgradeComercial = ejecutarUpgradeComercial;
 window.cambiarPinSeguridad = cambiarPinSeguridad;
 </script>
 
+
+<script>
+
+(function() {
+  function aplicarVerificadoEnPanel() {
+    let verificado = false;
+    try {
+      verificado = (
+        localStorage.getItem("pagomovil_usuario_verificado") === "1" ||
+        localStorage.getItem("pagomovil_vinculacion_completada") === "1"
+      );
+    } catch (_) {}
+    if (!verificado) return;
+
+    if (typeof congelarRespaldoCompletado === "function") {
+      congelarRespaldoCompletado();
+    }
+    const badge = document.getElementById("badgeUsuarioVerificado12");
+    if (badge) {
+      badge.classList.remove("hidden");
+      badge.style.display = "inline-flex";
+      badge.textContent = "Usuario verificado";
+    }
+  }
+  document.addEventListener("DOMContentLoaded", aplicarVerificadoEnPanel);
+  setTimeout(aplicarVerificadoEnPanel, 300);
+})();
+
+</script>
+
+<script>
+(function() {
+  function usuarioEstaVerificadoPago() {
+    try {
+      if (localStorage.getItem("vinculoCompletadoGlobal") === "1" || localStorage.getItem("pagomovil_vinculacion_completada") === "1") return true;
+      const badge = document.getElementById("estadoRespaldo12Badge");
+      if (badge && /verificado/i.test(badge.textContent || "")) return true;
+    } catch (e) {}
+    return false;
+  }
+
+  function congelarVerif12SiVerificado() {
+    if (!usuarioEstaVerificadoPago()) return;
+    const btn = document.getElementById("btnAbrirVerif12");
+    const caja = document.getElementById("cajaVerif12");
+    const badge = document.getElementById("estadoRespaldo12Badge");
+    if (caja) {
+      caja.classList.add("hidden");
+      caja.style.setProperty("display", "none", "important");
+      caja.querySelectorAll("input, select, button, textarea").forEach((el) => {
+        el.disabled = true;
+        el.setAttribute("disabled", "disabled");
+      });
+    }
+    if (badge) {
+      badge.textContent = "Usuario verificado";
+      badge.style.color = "#34d399";
+    }
+    if (btn) {
+      btn.disabled = true;
+      btn.setAttribute("disabled", "disabled");
+      btn.classList.add("opacity-60", "cursor-not-allowed", "pointer-events-none");
+      btn.onclick = (ev) => { ev.preventDefault(); ev.stopPropagation(); return false; };
+    }
+  }
+
+  document.addEventListener("DOMContentLoaded", () => {
+    congelarVerif12SiVerificado();
+    setTimeout(congelarVerif12SiVerificado, 300);
+    setTimeout(congelarVerif12SiVerificado, 1000);
+  });
+
+  document.addEventListener("click", (ev) => {
+    const btn = ev.target && ev.target.closest ? ev.target.closest("#btnAbrirVerif12") : null;
+    if (btn && usuarioEstaVerificadoPago()) {
+      ev.preventDefault();
+      ev.stopImmediatePropagation();
+      congelarVerif12SiVerificado();
+      return false;
+    }
+  }, true);
+
+  setInterval(congelarVerif12SiVerificado, 600);
+})();
+</script>
 
 </body>
 </html>

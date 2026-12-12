@@ -811,8 +811,8 @@ app.post('/api/registrar-metodos', limiterRegistroBot, async (req, res) => {
 
     try {
         await db.run(
-            'INSERT INTO metodos_pago (cedulaTitular, metodo, cuentaDestino, fechaRegistro) VALUES (?, ?, ?, ?)',
-            [cedulaLimpia, metodoElegido, cuentaDestino.trim(), ahora]
+            'INSERT INTO metodos_pago (cedulaTitular, metodo, cuentaDestino, fechaRegistro, telefono) VALUES (?, ?, ?, ?, ?)',
+            [cedulaLimpia, metodoElegido, cuentaDestino.trim(), ahora, telLimpio || null]
         );
   if (telLimpio) {
           const conflictoCedula = await db.get(
