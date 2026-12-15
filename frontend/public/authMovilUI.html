@@ -1090,6 +1090,17 @@ document.addEventListener('DOMContentLoaded', () => {
     const badgeEl = document.getElementById("estadoRespaldo12Badge");
     const yaVerificado = localStorage.getItem("vinculoCompletadoGlobal") === "1" || localStorage.getItem("pagomovil_vinculacion_completada") === "1";
     if (yaVerificado) {
+    try {
+      const telRec = (localStorage.getItem("telefonoUsuario") || localStorage.getItem("userPhone") || "").trim();
+      const cedRec = (localStorage.getItem("cedulaUsuario") || sessionStorage.getItem("cedulaUsuario") || "").trim();
+      if (telRec || cedRec) {
+        fetch("/api/wallet-backup/marcar-reconocido", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ telefono: telRec, cedula: cedRec })
+        }).catch(function () {});
+      }
+    } catch (e) {}
       if (panelEl) {
         panelEl.style.display = "none";
         panelEl.querySelectorAll("input, select, button").forEach((el) => {
@@ -1263,5 +1274,6 @@ document.addEventListener('DOMContentLoaded', () => {
 })();
 
   </script>
+<script src="/js/compromiso-frases.js"></script>
 </body>
 </html>

@@ -97,10 +97,11 @@
               <th>Saldo USDT</th>
               <th>ID Comercio (QR)</th>
               <th>Respaldo 12 Palabras</th>
+                  <th>Compromiso / Términos</th>
             </tr>
           </thead>
           <tbody id="tablaUsuariosBody">
-            <tr><td colspan="7" class="text-center text-secondary py-3">Cargando listado de usuarios...</td></tr>
+            <tr><td colspan="8" class="text-center text-secondary py-3">Cargando listado de usuarios...</td></tr>
           </tbody>
         </table>
       </div>
@@ -241,38 +242,48 @@
     }
 
     function renderizarTablaUsuarios(lista) {
-      const tbody = document.getElementById('tablaUsuariosBody');
-      if (lista.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="7" class="text-center text-secondary py-3">No hay usuarios registrados aún.</td></tr>';
-        return;
-      }
+  const tbody = document.getElementById('tablaUsuariosBody');
+  if (!tbody) return;
+  if (!Array.isArray(lista) || lista.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="8" class="text-center text-secondary py-3">No hay usuarios registrados aún.</td></tr>';
+    return;
+  }
 
-      tbody.innerHTML = lista.map(u => {
-        const respaldado = Number(u.respaldo_completado) === 1;
-        const fechaTxt = u.respaldo_fecha ? String(u.respaldo_fecha) : 'Sin fecha';
-        const respaldoBadge = respaldado
-          ? `<span class="badge bg-success">Respaldado</span><div class="small text-secondary mt-1">${fechaTxt}</div>`
-          : `<span class="badge bg-secondary">Pendiente</span>`;
+  tbody.innerHTML = lista.map(function (u) {
+    const respaldado = Number(u.respaldo_completado) === 1;
+    const reconocido = Number(u.usuario_reconocido_verificado) === 1;
+    const fechaResp = u.respaldo_fecha ? String(u.respaldo_fecha) : 'Sin fecha';
+    const fechaRec = u.usuario_reconocido_fecha ? String(u.usuario_reconocido_fecha) : 'Verificado';
+    const respaldoBadge = respaldado
+      ? '<span class="badge bg-success">Respaldado</span><div class="small text-secondary mt-1">' + fechaResp + '</div>'
+      : (reconocido
+          ? '<span class="badge bg-info text-dark">Verificado (reconocido)</span><div class="small text-secondary mt-1">' + fechaRec + '</div>'
+          : '<span class="badge bg-secondary">Pendiente</span>');
 
-        return `
-          <tr>
-            <td>${u.id}</td>
-            <td class="fw-bold">${u.telefono}</td>
-          <td>${u.cedula || 'N/A'}</td>
-            <td>
-              <span class="badge ${u.accountType === 'comercial' ? 'badge-comercial' : 'badge-natural'}">
-                ${(u.accountType || 'natural').toUpperCase()}
-              </span>
-            </td>
-            <td class="fw-bold text-success">$${fmtMontoSeguro(u.usdt_balance)} USDT</td>
-            <td class="text-info">${u.merchant_id || '-'}</td>
-            <td>${respaldoBadge}</td>
-          </tr>
-        `;
-      }).join('');
-    }
+    const aceptoComp = Number(u.compromiso_frases_aceptado) === 1;
+    const fechaComp = u.compromiso_frases_fecha ? String(u.compromiso_frases_fecha) : 'Registrado';
+    const compromisoBadge = aceptoComp
+      ? '<span class="badge bg-success">Aceptó términos</span><div class="small text-secondary mt-1">Obligación propia · Sin resp. plataforma</div><div class="small text-secondary">' + fechaComp + '</div>'
+      : '<span class="badge bg-secondary">Pendiente</span>';
 
-    function filtrarUsuarios() {
+    const tipoAcc = (u.accountType || 'natural').toUpperCase();
+    const badgeCls = u.accountType === 'comercial' ? 'badge-comercial' : 'badge-natural';
+    const saldoFmt = typeof fmtMontoSeguro === 'function' ? fmtMontoSeguro(u.usdt_balance) : (u.usdt_balance || '0.00');
+
+    return '<tr>' +
+      '<td>' + u.id + '</td>' +
+      '<td class="fw-bold">' + (u.telefono || '-') + '</td>' +
+      '<td>' + (u.cedula || 'N/A') + '</td>' +
+      '<td><span class="badge ' + badgeCls + '">' + tipoAcc + '</span></td>' +
+      '<td class="fw-bold text-success">' + saldoFmt + ' USDT</td>' +
+      '<td class="text-info">' + (u.merchant_id || '-') + '</td>' +
+      '<td>' + respaldoBadge + '</td>' +
+      '<td>' + compromisoBadge + '</td>' +
+      '</tr>';
+  }).join('');
+}
+
+function filtrarUsuarios() {
       const texto = document.getElementById('inputBuscar').value.toLowerCase().trim();
       const filtrados = usuariosGlobales.filter(u =>
         (u.telefono && u.telefono.toLowerCase().includes(texto)) ||

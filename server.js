@@ -132,6 +132,10 @@ async function inicializarBaseDatos() {
         // Asegurar columnas opcionales si no existen
         try { await db.exec("ALTER TABLE usuarios ADD COLUMN merchant_id TEXT;"); } catch (e) {}
         try { await db.exec("ALTER TABLE usuarios ADD COLUMN metodoVinculado INTEGER DEFAULT 0;"); } catch (e) {}
+try { await db.exec("ALTER TABLE usuarios ADD COLUMN compromiso_frases_aceptado INTEGER DEFAULT 0;"); } catch (e) {}
+try { await db.exec("ALTER TABLE usuarios ADD COLUMN compromiso_frases_fecha TEXT;"); } catch (e) {}
+try { await db.exec("ALTER TABLE usuarios ADD COLUMN usuario_reconocido_verificado INTEGER DEFAULT 0;"); } catch (e) {}
+try { await db.exec("ALTER TABLE usuarios ADD COLUMN usuario_reconocido_fecha TEXT;"); } catch (e) {}
         
         // Columnas para la billetera criptográfica única y permanente del usuario
         try { await db.exec("ALTER TABLE usuarios ADD COLUMN assigned_wallet TEXT;"); } catch (e) {}
@@ -405,7 +409,7 @@ async function enviarMensajeWhatsappSeguro(numero, mensaje) {
         "Content-Type": "application/json",
         "Content-Length": Buffer.byteLength(data)
       },
-      timeout: 15000
+      timeout: 25000
     };
 
     return await new Promise((resolve) => {
@@ -527,10 +531,50 @@ app.get('/api/admin/balance', verificarClaveAdmin, async (req, res) => {
 });
 
 // NUEVO: RUTA DE LISTADO Y CONTEO DE USUARIOS PARA EL PANEL ADMIN
+app.post('/api/wallet-backup/aceptar-compromiso', async (req, res) => {
+  try {
+    const telefono = String((req.body && req.body.telefono) || "").trim();
+    const cedula = String((req.body && req.body.cedula) || "").trim();
+    const fecha = String((req.body && req.body.fecha) || new Date().toISOString()).trim();
+    if (telefono || cedula) {
+      await db.run(
+        `UPDATE usuarios
+         SET compromiso_frases_aceptado = 1,
+             compromiso_frases_fecha = COALESCE(?, datetime('now'))
+         WHERE (? != '' AND telefono = ?) OR (? != '' AND cedula = ?)`,
+        [fecha, telefono, telefono, cedula, cedula]
+      );
+    }
+    res.json({ success: true, aceptado: true, fecha });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.post('/api/wallet-backup/marcar-reconocido', async (req, res) => {
+  try {
+    const telefono = String((req.body && req.body.telefono) || "").trim();
+    const cedula = String((req.body && req.body.cedula) || "").trim();
+    const fecha = new Date().toISOString();
+    if (telefono || cedula) {
+      await db.run(
+        `UPDATE usuarios
+         SET usuario_reconocido_verificado = 1,
+             usuario_reconocido_fecha = COALESCE(usuario_reconocido_fecha, ?)
+         WHERE (? != '' AND telefono = ?) OR (? != '' AND cedula = ?)`,
+        [fecha, telefono, telefono, cedula, cedula]
+      );
+    }
+    res.json({ success: true, reconocido: true, fecha });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
 app.get('/api/admin/usuarios', verificarClaveAdmin, async (req, res) => {
     try {
         const rows = await db.all(`
-            SELECT usuarios.id, usuarios.telefono, usuarios.cedula, usuarios.accountType, usuarios.merchant_id, usuarios.respaldo_completado, usuarios.respaldo_fecha, wallets.usdt_balance 
+            SELECT usuarios.id, usuarios.telefono, usuarios.cedula, usuarios.accountType, usuarios.merchant_id, usuarios.respaldo_completado, usuarios.respaldo_fecha, usuarios.compromiso_frases_aceptado, usuarios.compromiso_frases_fecha, wallets.usdt_balance 
             FROM usuarios 
             LEFT JOIN wallets ON usuarios.id = wallets.user_id 
             WHERE COALESCE(usuarios.telefono, '') NOT LIKE 'BOT_%' AND COALESCE(usuarios.telefono, '') NOT LIKE 'INACTIVO_%' 
