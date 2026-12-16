@@ -154,8 +154,22 @@
       if (btnOk) btnOk.disabled = true;
       const fechaIso = new Date().toISOString();
       marcarAceptadoLocal(fechaIso);
+      try {
+        localStorage.setItem("pagomovil_usuario_verificado", "1");
+        localStorage.setItem("pagomovil_vinculacion_completada", "1");
+        localStorage.setItem("pm_12pal_verificado_v1", "1");
+      } catch (e) {}
       await registrarEnServidor(fechaIso);
       cerrarModal();
+      if (typeof congelarRespaldoCompletado === "function") {
+        congelarRespaldoCompletado();
+      }
+      if (typeof window.ocultarPanel12Respaldo === "function") {
+        window.ocultarPanel12Respaldo();
+      }
+      if (typeof window.ocultarPanel12Respaldo === "function") {
+        window.ocultarPanel12Respaldo();
+      }
       window.alert(
         "Confirmación registrada: aceptaste que tanto tus frases como tu cartera son de tu exclusiva responsabilidad y no de la plataforma."
       );

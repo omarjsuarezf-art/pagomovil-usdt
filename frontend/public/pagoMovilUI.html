@@ -343,6 +343,8 @@
 })();
 </script>
 
+<div id="bannerUsuarioVerificadoGrande" class="hidden w-full my-3 py-3.5 px-4 rounded-xl bg-emerald-600 border border-emerald-300/70 text-white font-bold text-sm text-center shadow-lg tracking-wide">Usuario verificado por el sistema, ya puede operar libremente</div>
+
 <!-- WALLET_BACKUP_PANEL_END -->
 <div id="seccionUpgradeComercial" class="">
                     <button onclick="ejecutarUpgradeComercial()" class="w-full bg-amber-500 hover:bg-amber-600 text-slate-950 font-black p-3 rounded-xl transition text-xs flex flex-col items-center justify-center gap-1 shadow-lg shadow-amber-500/10 cursor-pointer">
@@ -1226,11 +1228,8 @@ window.cambiarPinSeguridad = cambiarPinSeguridad;
     if (typeof congelarRespaldoCompletado === "function") {
       congelarRespaldoCompletado();
     }
-    const badge = document.getElementById("badgeUsuarioVerificado12");
-    if (badge) {
-      badge.classList.remove("hidden");
-      badge.style.display = "inline-flex";
-      badge.textContent = "Usuario verificado";
+    if (typeof congelarRespaldoCompletado === "function") {
+      congelarRespaldoCompletado();
     }
   }
   document.addEventListener("DOMContentLoaded", aplicarVerificadoEnPanel);
@@ -1296,5 +1295,70 @@ window.cambiarPinSeguridad = cambiarPinSeguridad;
 </script>
 
   <script src="/js/compromiso-frases.js"></script>
+<script id="bloqueSincronizarEstadoUsuarioVerificado">
+function sincronizarEstadoUsuarioVerificado(forzarVerificado) {
+  const texto = "Usuario verificado por el sistema, ya puede operar libremente";
+  if (forzarVerificado === true) {
+    try { window.__pmRespaldoCompletado = true; } catch (e) {}
+  }
+
+  let verificado = false;
+  try {
+    verificado = Boolean(
+      forzarVerificado === true ||
+      window.__pmRespaldoCompletado === true ||
+      localStorage.getItem("pm_12pal_verificado_v1") === "1" ||
+      localStorage.getItem("pagomovil_usuario_verificado") === "1" ||
+      localStorage.getItem("pagomovil_vinculacion_completada") === "1" ||
+      localStorage.getItem("vinculoCompletadoGlobal") === "1"
+    );
+  } catch (e) {}
+
+  const panel12 = document.getElementById("panelRespaldo12Palabras");
+  const cajaVerif = document.getElementById("cajaVerif12");
+  const badge = document.getElementById("badgeUsuarioVerificado12");
+  const banner = document.getElementById("bannerUsuarioVerificadoGrande");
+
+  if (verificado) {
+    if (panel12) {
+      panel12.classList.add("hidden");
+      panel12.style.setProperty("display", "none", "important");
+    }
+    if (cajaVerif) {
+      cajaVerif.classList.add("hidden");
+      cajaVerif.style.setProperty("display", "none", "important");
+    }
+    if (badge) {
+      badge.classList.remove("hidden");
+      badge.style.display = "inline-flex";
+      badge.textContent = texto;
+    }
+    if (banner) {
+      banner.classList.remove("hidden");
+      banner.style.setProperty("display", "block", "important");
+      banner.textContent = texto;
+    }
+  } else {
+    if (panel12) {
+      panel12.classList.remove("hidden");
+      panel12.style.removeProperty("display");
+    }
+    if (banner) {
+      banner.classList.add("hidden");
+      banner.style.setProperty("display", "none", "important");
+    }
+  }
+}
+
+window.sincronizarEstadoUsuarioVerificado = sincronizarEstadoUsuarioVerificado;
+window.congelarRespaldoCompletado = function() { sincronizarEstadoUsuarioVerificado(true); };
+window.aplicarVerificadoEnPanel = function() { sincronizarEstadoUsuarioVerificado(); };
+
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", function() { sincronizarEstadoUsuarioVerificado(); });
+} else {
+  sincronizarEstadoUsuarioVerificado();
+}
+</script>
 </body>
 </html>
