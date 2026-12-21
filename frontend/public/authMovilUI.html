@@ -347,7 +347,7 @@ function congelarCamposVinculoAuth() {
 
 
   function desbloquearCamposVinculoAuth() {
-    if (localStorage.getItem("pagomovil_vinculacion_completada") === "1") {
+    if (false) {
       congelarCamposVinculoAuth();
       return;
     }
@@ -852,7 +852,6 @@ async function cambiarVista(vistaId) {
                     alerta.className = 'text-center text-xs p-2 rounded-lg bg-emerald-950 text-emerald-300 border border-emerald-800 block';
                     alerta.innerText = '¡Monedero validado con éxito! Ya estás en verde para operar. Redirigiendo al panel...';
           try {
-  localStorage.setItem('pagomovil_vinculacion_completada', '1');
   localStorage.setItem('pagomovil_usuario_verificado', '1');
   localStorage.setItem('pagomovil_volver_panel_compromiso', '1');
   localStorage.setItem('pendienteConformidadVinculo', '1');
@@ -1089,7 +1088,7 @@ document.addEventListener('DOMContentLoaded', () => {
   function aplicarEstadoRespaldoUI(respaldado) {
     const panelEl = document.getElementById("bloqueRespaldo12Panel");
     const badgeEl = document.getElementById("estadoRespaldo12Badge");
-    const yaVerificado = localStorage.getItem("pagomovil_vinculacion_completada") === "1";
+    const yaVerificado = false;
     if (yaVerificado) {
     try {
       const telRec = (localStorage.getItem("telefonoUsuario") || localStorage.getItem("userPhone") || "").trim();
