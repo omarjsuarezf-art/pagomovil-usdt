@@ -347,7 +347,7 @@ function congelarCamposVinculoAuth() {
 
 
   function desbloquearCamposVinculoAuth() {
-    if (localStorage.getItem("vinculoCompletadoGlobal") === "1" || localStorage.getItem("pagomovil_vinculacion_completada") === "1") {
+    if (localStorage.getItem("pagomovil_vinculacion_completada") === "1") {
       congelarCamposVinculoAuth();
       return;
     }
@@ -390,7 +390,7 @@ async function evaluarEstadoFrase12Vinculo() {
     input.setAttribute("disabled", "disabled");
     input.setAttribute("readonly", "readonly");
     input.classList.add("cursor-not-allowed", "select-none", "opacity-60");
-    if (localStorage.getItem("vinculoCompletado_" + tel) === "1" || localStorage.getItem("pagomovil_vinculacion_completada") === "1" || localStorage.getItem("vinculoCompletadoGlobal") === "1") {
+    if (localStorage.getItem("vinculoCompletado_" + tel) === "1") {
       congelarCamposVinculoAuth();
       return;
     }
@@ -404,7 +404,7 @@ async function evaluarEstadoFrase12Vinculo() {
       const r = await fetch('/api/wallet-backup/status/' + encodeURIComponent(tel));
       const d = await r.json();
       if (d && d.success && d.respaldado) {
-        if (localStorage.getItem("vinculoCompletado_" + tel) === "1" || localStorage.getItem("pagomovil_vinculacion_completada") === "1") {
+        if (localStorage.getItem("vinculoCompletado_" + tel) === "1") {
           congelarCamposVinculoAuth();
           return;
         }
@@ -1089,7 +1089,7 @@ document.addEventListener('DOMContentLoaded', () => {
   function aplicarEstadoRespaldoUI(respaldado) {
     const panelEl = document.getElementById("bloqueRespaldo12Panel");
     const badgeEl = document.getElementById("estadoRespaldo12Badge");
-    const yaVerificado = localStorage.getItem("vinculoCompletadoGlobal") === "1" || localStorage.getItem("pagomovil_vinculacion_completada") === "1";
+    const yaVerificado = localStorage.getItem("pagomovil_vinculacion_completada") === "1";
     if (yaVerificado) {
     try {
       const telRec = (localStorage.getItem("telefonoUsuario") || localStorage.getItem("userPhone") || "").trim();
@@ -1282,9 +1282,7 @@ document.addEventListener('DOMContentLoaded', () => {
   function syncAuthVinculo(){
     try {
       const tel = (document.getElementById('telefono')?.value || localStorage.getItem('telefono') || '').trim();
-      const completado = (tel && localStorage.getItem('vinculoCompletado_' + tel) === '1')
-        || localStorage.getItem('pagomovil_vinculacion_completada') === '1'
-        || localStorage.getItem('vinculoCompletadoGlobal') === '1';
+      const completado = (tel && localStorage.getItem('vinculoCompletado_' + tel) === '1');
       const respaldoOk = localStorage.getItem('respaldoListoParaVincular') === '1';
       const sel = document.getElementById('metodoSelect');
       const cta = document.getElementById('cuentaDestino');
