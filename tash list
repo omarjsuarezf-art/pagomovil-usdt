@@ -1,0 +1,48 @@
+[33mcommit bce38446988c1f1ad5d5f27d95bea26e9fbb3516[m
+Author: omarsuarezf-art <omarsuarezf@gmail.com>
+Date:   Mon Dec 21 14:53:54 2026 +0000
+
+    feat: base funcional pagomovil-usdt (flujo compromiso y admin verificados)
+
+ .gitignore                              |    9 [32m+[m
+ README.md                               |    1 [32m+[m
+ backend/authMovilLogica.js              |   44 [32m++[m
+ backend/historialMovilLogica.js         |   40 [32m++[m
+ backend/pagoMovilLogica.js              |  117 [32m++++[m
+ backend/pagoMovilUI.html                |  104 [32m+++[m
+ backend/recargaMovilLogica.js           |   96 [32m+++[m
+ database.sqlite                         |    0
+ ecosystem.config.js                     |   16 [32m+[m
+ frontend/public/admin.html              |  315 [32m+++++++++[m
+ frontend/public/authMovilUI.html        | 1320 [32m+++++++++++++++++++++++++++++++++++[m
+ frontend/public/historialMovilUI.html   |   53 [32m++[m
+ frontend/public/js/compromiso-frases.js |  195 [32m++++++[m
+ frontend/public/logo.png                |  Bin [31m0[m -> [32m76725[m bytes
+ frontend/public/manifest.json           |   15 [32m+[m
+ frontend/public/pagoMovilUI.html        | 1280 [32m++++++++++++++++++++++++++++++++++[m
+ frontend/public/recargaMovilUI.html     |  302 [32m++++++++[m
+ frontend/public/sw.js                   |   11 [32m+[m
+ package-lock.json                       | 4790 [32m+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++[m
+ package.json                            |   30 [32m+[m
+ server.js                               | 1742 [32m++++++++++++++++++++++++++++++++++++++++++++++[m
+ 21 files changed, 10480 insertions(+)
+
+[33mcommit fd236bae084eddd44b9cf917eb60d733d4f6a2cc[m
+Author: omarsuarezf-art <omarsuarezf@gmail.com>
+Date:   Mon Dec 21 15:07:23 2026 +0000
+
+    fix: aislar verificacion y conformidad por usuario sin flags globales
+
+ frontend/public/js/compromiso-frases.js | 154 [32m++++++++[m[31m------------------------------------------------------------------------------------------------------------------------[m
+ frontend/public/pagoMovilUI.html        |   4 [32m+[m[31m---[m
+ 2 files changed, 10 insertions(+), 148 deletions(-)
+
+[33mcommit 925dbf38b739f9bd381beb90d165e6ae8173a29a[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mmain[m[33m, [m[1;31morigin/main[m[33m, [m[1;31morigin/HEAD[m[33m)[m
+Author: omarsuarezf-art <omarsuarezf@gmail.com>
+Date:   Mon Dec 21 15:58:22 2026 +0000
+
+    fix: retirar fallback global de compromiso en panel y modal
+
+ frontend/public/js/compromiso-frases.js | 3 [32m+[m[31m--[m
+ frontend/public/pagoMovilUI.html        | 1 [31m-[m
+ 2 files changed, 1 insertion(+), 3 deletions(-)
