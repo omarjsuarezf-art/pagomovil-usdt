@@ -36,8 +36,7 @@
     const { telefono } = obtenerIdentidadUsuario();
     try {
       return (
-        localStorage.getItem(claveUsuario(KEY_ACEPTADO, telefono)) === "1" ||
-        localStorage.getItem(KEY_ACEPTADO) === "1"
+        localStorage.getItem(claveUsuario(KEY_ACEPTADO, telefono)) === "1"
       );
     } catch (e) {
       return false;

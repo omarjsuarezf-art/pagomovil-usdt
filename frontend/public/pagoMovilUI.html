@@ -1182,7 +1182,6 @@ window.cambiarPinSeguridad = cambiarPinSeguridad;
         function tieneCompromisoAceptado() {
           try {
             if (window.__pmCompromisoAceptado === true) return true;
-            if (localStorage.getItem("acepto_compromiso_frases_12") === "1") return true;
             return Object.keys(localStorage).some(
               (k) => k.startsWith("acepto_compromiso_frases_12_") && localStorage.getItem(k) === "1"
             );
