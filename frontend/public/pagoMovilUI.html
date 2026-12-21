@@ -1251,9 +1251,7 @@ window.cambiarPinSeguridad = cambiarPinSeguridad;
   function syncPanelVerificado(){
     try {
       const tel = (localStorage.getItem('telefono') || '').trim();
-      const verificado = (tel && localStorage.getItem('vinculoCompletado_' + tel) === '1')
-        || localStorage.getItem('pagomovil_vinculacion_completada') === '1'
-        || localStorage.getItem('vinculoCompletadoGlobal') === '1';
+      const verificado = (tel && localStorage.getItem('vinculoCompletado_' + tel) === '1');
       if (verificado) {
         const badge = document.getElementById('badgeUsuarioVerificado12');
         if (badge) { badge.classList.remove('hidden'); badge.style.display = ''; badge.textContent = 'Usuario verificado'; }
