@@ -551,6 +551,44 @@ app.post('/api/wallet-backup/aceptar-compromiso', async (req, res) => {
   }
 });
 
+app.get('/api/wallet-backup/estado-verificacion', async (req, res) => {
+  try {
+    const telefono = String(req.query.telefono || '').trim();
+    const cedula = String(req.query.cedula || '').trim();
+    if (!telefono && !cedula) {
+      return res.json({
+        ok: true,
+        respaldado: false,
+        compromiso_aceptado: false,
+        usuario_reconocido_verificado: false
+      });
+    }
+    const row = await db.get(
+      `SELECT respaldo_completado, compromiso_frases_aceptado, usuario_reconocido_verificado
+       FROM usuarios
+       WHERE (? != '' AND telefono = ?) OR (? != '' AND cedula = ?)
+       LIMIT 1`,
+      [telefono, telefono, cedula, cedula]
+    );
+    if (!row) {
+      return res.json({
+        ok: true,
+        respaldado: false,
+        compromiso_aceptado: false,
+        usuario_reconocido_verificado: false
+      });
+    }
+    return res.json({
+      ok: true,
+      respaldado: Number(row.respaldo_completado || 0) === 1,
+      compromiso_aceptado: Number(row.compromiso_frases_aceptado || 0) === 1,
+      usuario_reconocido_verificado: Number(row.usuario_reconocido_verificado || 0) === 1
+    });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
 app.post('/api/wallet-backup/marcar-reconocido', async (req, res) => {
   try {
     const telefono = String((req.body && req.body.telefono) || "").trim();

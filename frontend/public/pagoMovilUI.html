@@ -4,7 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Pasarela Segura - Pago Móvil y USDT</title>
-    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4">if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', () => sincronizarEstadoUsuarioVerificado()); } else { sincronizarEstadoUsuarioVerificado(); }
+</script>
     <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
     <!-- Librería robusta para generación local de códigos QR -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
@@ -1288,9 +1289,7 @@ async function sincronizarEstadoUsuarioVerificado() {
   aplicarEstadoVerificadoDOM(ok);
 }
 
-function syncPanelVerificado() {
-  aplicarEstadoVerificadoDOM(window.__servidorUsuarioVerificado === true);
-}
+
 </script>
 
 <script>
