@@ -1801,6 +1801,82 @@ app.post("/api/wallet-backup/verify-code", async (req, res) => {
   }
 });
 
+// === RECUPERACION DE PIN (WHATSAPP + REFERENCIA DE CUENTA) ===
+app.post('/api/recuperar-pin-request', limiterPagos, async (req, res) => {
+  try {
+    const telRaw = String(req.body?.telefono || req.body?.telefonoUsuario || '').trim();
+    const telLimpio = telRaw.replace(/\D/g, '');
+    if (!telLimpio) {
+      return res.status(400).json({ success: false, message: 'El teléfono es obligatorio.' });
+    }
+    const usuario = await db.get(
+      'SELECT id, telefono, cedula, correo FROM usuarios WHERE telefono = ? OR telefono = ?',
+      [telRaw, telLimpio]
+    );
+    if (!usuario) {
+      return res.status(404).json({ success: false, message: 'Número no registrado.' });
+    }
+    const otp = String(Math.floor(100000 + Math.random() * 900000));
+    const clave = usuario.telefono || telLimpio;
+    codigosRecuperacion.set(clave, { otp, timestamp: Date.now() });
+    const msg = `🔐 Recuperación de PIN\nTu código OTP de 6 dígitos es: ${otp}\nVálido por 20 minutos.`;
+    if (typeof enviarMensajeWhatsappSeguro === 'function') {
+      await Promise.resolve(enviarMensajeWhatsappSeguro(clave, msg)).catch(() => {});
+    }
+    return res.json({ success: true, message: 'Código OTP enviado por WhatsApp.' });
+  } catch (err) {
+    console.error('Error en /api/recuperar-pin-request:', err);
+    return res.status(500).json({ success: false, message: 'Error al solicitar el código.' });
+  }
+});
+
+app.post('/api/recuperar-pin-confirm', limiterPagos, async (req, res) => {
+  try {
+    const telRaw = String(req.body?.telefono || '').trim();
+    const telLimpio = telRaw.replace(/\D/g, '');
+    const otp = String(req.body?.otp || req.body?.codigo || '').trim();
+    const ultimos4 = String(req.body?.ultimos4Cedula || '').replace(/\D/g, '').trim();
+    const correoInput = String(req.body?.correo || '').trim().toLowerCase();
+    const nuevoPin = String(req.body?.nuevoPin || req.body?.pinNuevo || '').trim();
+    if (!telLimpio || !otp || !/^\d{4}$/.test(nuevoPin)) {
+      return res.status(400).json({ success: false, message: 'Datos incompletos o PIN inválido (4 dígitos).' });
+    }
+    const usuario = await db.get(
+      'SELECT id, telefono, cedula, correo FROM usuarios WHERE telefono = ? OR telefono = ?',
+      [telRaw, telLimpio]
+    );
+    if (!usuario) {
+      return res.status(404).json({ success: false, message: 'Usuario no encontrado.' });
+    }
+    const clave = usuario.telefono || telLimpio;
+    const reg = codigosRecuperacion.get(clave) || codigosRecuperacion.get(telLimpio);
+    const vigente = reg && reg.otp === otp && (Date.now() - reg.timestamp <= 20 * 60 * 1000);
+    if (!vigente) {
+      return res.status(400).json({ success: false, message: 'Código OTP inválido o expirado.' });
+    }
+    const cedulaDb = String(usuario.cedula || '').replace(/\D/g, '');
+    const correoDb = String(usuario.correo || '').trim().toLowerCase();
+    if (ultimos4 && cedulaDb.slice(-4) !== ultimos4) {
+      return res.status(403).json({ success: false, message: 'Los últimos 4 dígitos de la cédula no coinciden.' });
+    }
+    if (correoInput && correoDb && correoDb !== correoInput) {
+      return res.status(403).json({ success: false, message: 'El correo no coincide con la cuenta.' });
+    }
+    await db.run('UPDATE usuarios SET pinSeguridad = ? WHERE id = ?', [nuevoPin, usuario.id]);
+    codigosRecuperacion.delete(clave);
+    codigosRecuperacion.delete(telLimpio);
+    if (typeof enviarMensajeWhatsappSeguro === 'function') {
+      await Promise.resolve(
+        enviarMensajeWhatsappSeguro(clave, '✅ Tu PIN de seguridad fue actualizado con éxito.')
+      ).catch(() => {});
+    }
+    return res.json({ success: true, message: 'PIN actualizado con éxito.' });
+  } catch (err) {
+    console.error('Error en /api/recuperar-pin-confirm:', err);
+    return res.status(500).json({ success: false, message: 'Error al confirmar recuperación de PIN.' });
+  }
+});
+
 app.listen(PORT, '0.0.0.0', () => {
     console.log(`🚀 Servidor de PagoMóvil USDT corriendo en el puerto ${PORT}`);
 });
