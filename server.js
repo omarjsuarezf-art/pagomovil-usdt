@@ -47,28 +47,23 @@ let db;
 // FUNCIÓN AUXILIAR DE ENVÍO DE CORREOS CON RESEND
 // ==========================================
 async function enviarCorreoResend(destino, asunto, mensajeHtml) {
-    try {
-      const cedulaDuplicada = await db.get(
-        "SELECT id, telefono FROM usuarios WHERE UPPER(REPLACE(REPLACE(TRIM(COALESCE(cedula, '')), '-', ''), ' ', '')) = ? LIMIT 1",
-        [cedulaLimpia]
-      );
-      if (cedulaDuplicada && cedulaDuplicada.telefono !== telefono) {
-        return res.status(400).json({
-          success: false,
-          message: 'Esta Cédula ya se encuentra registrada en el sistema.'
-        });
-      }
-        const respuesta = await resend.emails.send({
-            from: 'PagoMovil USDT <no-reply@pagomovilusdt.com>',
-            to: [destino],
-            subject: asunto,
-            html: mensajeHtml
-        });
-        if (respuesta.error) { console.error("❌ Error Resend API:", JSON.stringify(respuesta.error)); return false; } console.log("✅ Correo de Resend enviado con éxito. ID:", respuesta.data?.id || respuesta.id); return true;
-    } catch (err) {
-        console.error('⚠️ Error al enviar correo vía Resend:', err.message);
-        return false;
+  try {
+    const respuesta = await resend.emails.send({
+      from: 'PagoMovil USDT <no-reply@pagomovilusdt.com>',
+      to: [destino],
+      subject: asunto,
+      html: mensajeHtml,
+    });
+    if (respuesta.error) {
+      console.error('❌ Error Resend API:', JSON.stringify(respuesta.error));
+      return false;
     }
+    console.log('✅ Correo de Resend enviado con éxito. ID:', respuesta.data?.id || respuesta.id);
+    return true;
+  } catch (err) {
+    console.error('⚠️ Error al enviar correo vía Resend:', err.message);
+    return false;
+  }
 }
 
 
@@ -961,43 +956,67 @@ app.post('/api/registrar-metodos', limiterRegistroBot, async (req, res) => {
 
             if (correoExtraido) {
                 const htmlBienvenida = `
-                    <div style="font-family: Arial, sans-serif; color: #333; max-width: 650px; margin: 0 auto; padding: 25px; border: 1px solid #e0e0e0; border-radius: 10px; background-color: #ffffff;">
-                      <h1 style="color: #2b6cb0; text-align: center;">¡Bienvenido a PagoMovil USDT! 🚀</h1>
-                      <p>Hola,</p>
-                      <p>Tu cuenta ha sido verificada y tu monedero/cuenta de recepción ha quedado vinculado exitosamente con la Cédula/ID: <strong>${cedulaLimpia}</strong>.</p>
-                      
-                      <div style="background-color: #e6fffa; border-left: 4px solid #319795; padding: 15px; margin: 20px 0; border-radius: 4px;">
-                        <h4 style="margin-top: 0; color: #234e52;">🔒 Verificación Única y Seguridad Cero Terceros</h4>
-                        <p style="margin-bottom: 0; font-size: 14px; color: #2c7a7b;">
-                          Te hemos solicitado la configuración de tu cuenta o monedero de recepción por <strong>única vez</strong> como método válido de verificación de seguridad. Esto garantiza un entorno libre de terceros y 100% confiable para todos los usuarios.
-                        </p>
-                      </div>
-
-                      <div style="background-color: #ebf8ff; border-left: 4px solid #3182ce; padding: 15px; margin: 20px 0; border-radius: 4px;">
-                        <h3 style="margin-top: 0; color: #2b6cb0;">📖 Guía de Ayuda e Instrucciones Rápidas</h3>
-                        <ul style="padding-left: 20px; margin-bottom: 0;">
-                          <li><strong>Recargas en USDT (Polygon):</strong> Transfiere USDT en la red Polygon a la wallet oficial y registra el Hash (txHash) para acreditar tu saldo de inmediato.</li>
-                          <li><strong>Envíos entre usuarios:</strong> Envía pagos en USDT al instante usando el número de teléfono o ID de Comercio del destinatario.</li>
-                          <li><strong>Retiros:</strong> Retira tus USDT directamente a Binance, Zinli, Zelle u otros monederos configurados.</li>
-                          <li><strong>Cuenta Comercial:</strong> Si tienes un negocio, solicita el cambio de plan a Comercial para obtener tu código QR de cobro automático.</li>
-                        </ul>
-                      </div>
-
-                      <div style="background-color: #f7fafc; border: 1px solid #e2e8f0; padding: 15px; margin: 20px 0; border-radius: 4px; font-size: 13px; color: #4a5568;">
-                        <h4 style="margin-top: 0; color: #2d3748;">📜 Términos, Condiciones y Políticas del Servicio</h4>
-                        <ol style="padding-left: 18px; margin-bottom: 0;">
-                          <li><strong>Verificación de Transacciones:</strong> Las recargas se auditan en la red Polygon. Hashes duplicados o inválidos serán rechazados.</li>
-                          <li><strong>Comisiones:</strong> Las transferencias y retiros poseen tarifas administrativas reflejadas de manera transparente en tu panel.</li>
-                          <li><strong>Seguridad:</strong> Tu PIN de 4 dígitos es estrictamente personal. Soporte nunca te pedirá esta clave.</li>
-                          <li><strong>Límites:</strong> Las cuentas naturales poseen límites operativos diarios ampliables al pasar a plan Comercial.</li>
-                        </ol>
-                      </div>
-
-                      <div style="text-align: center; margin-top: 25px;">
-                        <p style="font-size: 12px; color: #a0aec0;">Este es un mensaje automático de confirmación de registro y políticas del sistema.</p>
-                      </div>
-                    </div>
-                `;
+<div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; color: #1f2937; max-width: 600px; margin: 0 auto; background: #ffffff; border: 1px solid #e5e7eb; border-radius: 8px; overflow: hidden;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background: #1d4ed8; color: #ffffff;">
+    <tr>
+      <td align="center" style="padding: 24px 20px;">
+        <div style="font-size: 11px; font-weight: 700; letter-spacing: 0.8px; color: #bfdbfe; text-transform: uppercase; margin-bottom: 8px;">
+          Esquema No Custodial · Cero Terceros
+        </div>
+        <div style="font-size: 24px; font-weight: 700; line-height: 1.2; color: #ffffff;">
+          PagoMovil USDT
+        </div>
+        <div style="font-size: 13.5px; line-height: 1.45; color: #dbeafe; margin-top: 6px;">
+          Aquí el único dueño de tu billetera y tu saldo eres tú.
+        </div>
+      </td>
+    </tr>
+  </table>
+  <div style="padding: 22px 20px;">
+    <p style="margin: 0 0 16px; font-size: 14px; line-height: 1.6; color: #374151;">
+      Hola, tu vinculación en <strong>PagoMovil USDT</strong> se ha procesado correctamente. Desde el primer momento queremos que tengas total claridad sobre cómo opera la plataforma y cuál es tu autonomía sobre tus activos.
+    </p>
+    <div style="background: #f8fafc; border: 1px solid #dbeafe; border-left: 4px solid #2563eb; border-radius: 6px; padding: 14px 16px; margin-bottom: 16px;">
+      <div style="font-size: 14.5px; font-weight: 700; color: #1e3a8a; margin-bottom: 6px;">
+        1. Principio Esencial: Tú Controlas Tu Billetera y Tu Saldo
+      </div>
+      <p style="margin: 0 0 8px; font-size: 13.5px; line-height: 1.55; color: #334155;">
+        Esta plataforma funciona como infraestructura tecnológica de enlace y gestión de acceso vinculada a tu número de teléfono. <strong>No actuamos como banco ni custodiamos fondos con promesa de custodia o recuperación centralizada.</strong>
+      </p>
+      <p style="margin: 0; font-size: 13.5px; line-height: 1.55; color: #334155;">
+        Tu frase de respaldo de 12 palabras, tu clave privada y el control sobre tu saldo y método de destino son tuyos y de nadie más.
+      </p>
+    </div>
+    <div style="background: #ffffff; border: 1px solid #e5e7eb; border-radius: 6px; padding: 14px 16px; margin-bottom: 16px;">
+      <div style="font-size: 14.5px; font-weight: 700; color: #111827; margin-bottom: 8px;">
+        2. Cómo Funciona la Operación Dentro de la Plataforma
+      </div>
+      <ol style="margin: 0; padding-left: 18px; font-size: 13.5px; line-height: 1.6; color: #374151;">
+        <li style="margin-bottom: 6px;"><strong>Registro y acceso protegido:</strong> ingresas con tu teléfono, titularidad y PIN de seguridad para acceder a tu panel y gestionar tu perfil.</li>
+        <li style="margin-bottom: 6px;"><strong>Respaldo personal de 12 palabras y clave privada:</strong> al validar tu respaldo, descargas y guardas en un lugar privado y seguro tu archivo/frase de 12 palabras y clave privada. Nunca compartas esos datos ni los dejes expuestos.</li>
+        <li style="margin-bottom: 6px;"><strong>Vinculación de cuenta o método:</strong> asocias tu método o cuenta de destino para operar de forma ágil con referencia a tu número telefónico dentro del sistema.</li>
+        <li style="margin-bottom: 6px;"><strong>Confirmación de compromiso y responsabilidad:</strong> al aceptar los términos en el panel, confirmas que comprendes la naturaleza no custodial del entorno y asumes la responsabilidad directa de tus credenciales y decisiones operativas.</li>
+        <li><strong>Uso de tu panel (Natural / Comercial):</strong> desde tu panel puedes consultar el estado de tu cuenta, administrar tu PIN, revisar tus opciones disponibles y solicitar mejoras o funciones según corresponda.</li>
+      </ol>
+    </div>
+    <div style="background: #fffbeb; border: 1px solid #fde68a; border-left: 4px solid #d97706; border-radius: 6px; padding: 14px 16px; margin-bottom: 18px;">
+      <div style="font-size: 14.5px; font-weight: 700; color: #92400e; margin-bottom: 8px;">
+        3. Términos, Condiciones y Reglas de Uso
+      </div>
+      <ul style="margin: 0; padding-left: 18px; font-size: 13.5px; line-height: 1.6; color: #451a03;">
+        <li style="margin-bottom: 6px;"><strong>Responsabilidad exclusiva sobre respaldo y llaves:</strong> si pierdes, olvidas o expones tu frase de 12 palabras, clave privada o respaldo descargado, la plataforma no puede garantizar su recuperación. Guardar copias seguras fuera del alcance de terceros es tu obligación principal.</li>
+        <li style="margin-bottom: 6px;"><strong>Seguridad del PIN y del acceso:</strong> tu PIN es personal e intransferible. Ningún operador legítimo debería solicitarte tu PIN completo ni tu frase de respaldo.</li>
+        <li style="margin-bottom: 6px;"><strong>Verificación previa de datos:</strong> antes de confirmar cualquier operación o vinculación, revisa cuidadosamente los datos ingresados (teléfono, identificación, método o cuenta). Los errores de captura por parte del usuario son de su exclusiva responsabilidad.</li>
+        <li style="margin-bottom: 6px;"><strong>Condiciones operativas y comisiones:</strong> las operaciones, límites y tarifas aplicables se muestran de forma transparente dentro de la plataforma y pueden ajustarse conforme a las condiciones del servicio.</li>
+        <li><strong>Uso lícito y cumplimiento:</strong> te comprometes a utilizar la plataforma de manera lícita, veraz y conforme a las normas aplicables, absteniéndote de intentos de fraude, suplantación o uso indebido del sistema.</li>
+      </ul>
+    </div>
+    <p style="margin: 0; text-align: center; font-size: 12px; color: #6b7280; line-height: 1.5;">
+      Este correo es un aviso informativo automático de <strong>PagoMovil USDT</strong>.<br>
+      Recuerda: aquí el único dueño de tu billetera y tu saldo eres tú.
+    </p>
+  </div>
+</div>`;
                 await enviarCorreoResend(correoExtraido, '¡Bienvenido a PagoMovil USDT! - Guía y Verificación Oficial', htmlBienvenida);
 const telDestino = telLimpio || telefono || (usuarioActual && usuarioActual.telefono);
 const pinUsado = (req.body && (req.body.pinSeguridad || req.body.pin)) || (usuarioActual && usuarioActual.pinSeguridad) || "";
