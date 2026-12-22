@@ -4,8 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Pasarela Segura - Pago Móvil y USDT</title>
-    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4">if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', () => sincronizarEstadoUsuarioVerificado()); } else { sincronizarEstadoUsuarioVerificado(); }
-</script>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
     <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
     <!-- Librería robusta para generación local de códigos QR -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
@@ -1182,6 +1181,7 @@ window.cambiarPinSeguridad = cambiarPinSeguridad;
         function tieneCompromisoAceptado() {
           try {
             if (window.__pmCompromisoAceptado === true) return true;
+            if (localStorage.getItem("acepto_compromiso_frases_12") === "1") return true;
             return Object.keys(localStorage).some(
               (k) => k.startsWith("acepto_compromiso_frases_12_") && localStorage.getItem(k) === "1"
             );
@@ -1190,106 +1190,52 @@ window.cambiarPinSeguridad = cambiarPinSeguridad;
           }
         }
 
-        async function consultarEstadoVerificadoServidor() {
-  try {
-    const tel = (localStorage.getItem("telefono") || "").trim();
-    const ced = (localStorage.getItem("cedula") || "").trim();
-    if (!tel && !ced) {
-      window.__servidorUsuarioVerificado = false;
-      return false;
-    }
-    const qs = new URLSearchParams({ telefono: tel, cedula: ced });
-    const resp = await fetch(`/api/wallet-backup/estado-verificacion?${qs.toString()}`, {
-      cache: "no-store",
-      credentials: "include"
-    });
-    if (!resp.ok) {
-      window.__servidorUsuarioVerificado = false;
-      return false;
-    }
-    const data = await resp.json();
-    const ok = Boolean(
-      data && data.ok &&
-      data.respaldado === true &&
-      data.compromiso_aceptado === true &&
-      data.usuario_reconocido_verificado === true
-    );
-    window.__servidorUsuarioVerificado = ok;
-    return ok;
-  } catch (e) {
-    window.__servidorUsuarioVerificado = false;
-    return false;
-  }
-}
+        function esUsuarioVerificado() {
+          try {
+            if (!tieneCompromisoAceptado()) return false;
+            return (
+              localStorage.getItem("pm_12pal_verificado_v1") === "1" ||
+              localStorage.getItem("pagomovil_usuario_verificado") === "1" ||
+              localStorage.getItem("pagomovil_vinculacion_completada") === "1" ||
+              localStorage.getItem("vinculoCompletadoGlobal") === "1"
+            );
+          } catch (e) {
+            return false;
+          }
+        }
 
-function esUsuarioVerificado() {
-  return window.__servidorUsuarioVerificado === true;
-}
+        function sincronizarEstadoUsuarioVerificado(forzarVerificado) {
+          if (forzarVerificado === true && tieneCompromisoAceptado()) {
+            try {
+              window.__pmRespaldoCompletado = true;
+              localStorage.setItem("pm_12pal_verificado_v1", "1");
+            } catch (e) {}
+          }
+          if (!esUsuarioVerificado()) return;
+          if (typeof window.ocultarPanel12Respaldo === "function") {
+            window.ocultarPanel12Respaldo();
+          }
+          const banner = document.getElementById("bannerUsuarioVerificadoGrande");
+          if (banner) {
+            banner.classList.add("hidden");
+            banner.style.setProperty("display", "none", "important");
+          }
+          const mini = document.getElementById("badgeUsuarioVerificadoMini");
+          if (mini) {
+            mini.classList.remove("hidden");
+            mini.style.display = "inline-flex";
+          }
+        }
 
-function aplicarEstadoVerificadoDOM(verificado) {
-  const badge12 = document.getElementById("badgeUsuarioVerificado12");
-  const banner = document.getElementById("bannerUsuarioVerificadoGrande");
-  const mini = document.getElementById("badgeUsuarioVerificadoMini");
-  const box = document.getElementById("wbPostDescargaBox");
-  const ids = ["btnAbrirVerif12","btnEnviarCodigoWb","btnValidarCodigoWb","wbCedula","wbCorreo","wbCodigoOtp","btnIrRegistroVinculo"];
-
-  if (!verificado) {
-    [badge12, banner, mini].forEach(el => {
-      if (el) {
-        el.classList.add("hidden");
-        el.style.setProperty("display", "none", "important");
-      }
-    });
-    if (box) {
-      box.classList.remove("hidden");
-      box.style.display = "";
-    }
-    ids.forEach(id => {
-      const el = document.getElementById(id);
-      if (el) {
-        el.disabled = false;
-        el.classList.remove("opacity-60","cursor-not-allowed","pointer-events-none");
-      }
-    });
-    return;
-  }
-
-  if (typeof window.ocultarPanel12Respaldo === "function") {
-    window.ocultarPanel12Respaldo();
-  }
-  if (banner) {
-    banner.classList.add("hidden");
-    banner.style.setProperty("display", "none", "important");
-  }
-  if (mini) {
-    mini.classList.remove("hidden");
-    mini.style.display = "inline-flex";
-  }
-  if (badge12) {
-    badge12.classList.remove("hidden");
-    badge12.style.display = "";
-    badge12.textContent = "Usuario verificado";
-  }
-  if (box) {
-    box.classList.add("hidden");
-    box.style.display = "none";
-  }
-  ids.forEach(id => {
-    const el = document.getElementById(id);
-    if (el) {
-      el.disabled = true;
-      el.classList.add("opacity-60","cursor-not-allowed","pointer-events-none");
-    }
-  });
-}
-
-async function sincronizarEstadoUsuarioVerificado() {
-  const ok = await consultarEstadoVerificadoServidor();
-  aplicarEstadoVerificadoDOM(ok);
-}
-
-
-</script>
+        window.sincronizarEstadoUsuarioVerificado = sincronizarEstadoUsuarioVerificado;
+                window.aplicarVerificadoEnPanel = function() { sincronizarEstadoUsuarioVerificado(); };
+        if (document.readyState === "loading") {
+          document.addEventListener("DOMContentLoaded", function() { sincronizarEstadoUsuarioVerificado(); });
+        } else {
+          sincronizarEstadoUsuarioVerificado();
+        }
+      })();
+      </script>
 
 <script>
 (function(){
@@ -1305,7 +1251,7 @@ async function sincronizarEstadoUsuarioVerificado() {
   function syncPanelVerificado(){
     try {
       const tel = (localStorage.getItem('telefono') || '').trim();
-      const verificado = (tel && localStorage.getItem('vinculoCompletado_' + tel) === '1');
+      const verificado = Boolean(tel && localStorage.getItem('vinculoCompletado_' + tel) === '1');
       if (verificado) {
         const badge = document.getElementById('badgeUsuarioVerificado12');
         if (badge) { badge.classList.remove('hidden'); badge.style.display = ''; badge.textContent = 'Usuario verificado'; }

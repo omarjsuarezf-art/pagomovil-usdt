@@ -23,6 +23,7 @@ function generarWalletIndividual() {
 }
 
 const app = express();
+app.disable('etag');
 // MAPA EN MEMORIA PARA RECUPERACIÓN DE PIN CON CÓDIGOS OTP (EXPIRAN EN 5 MINUTOS)
 const codigosRecuperacion = new Map();
 
@@ -216,6 +217,9 @@ app.get('/auth', (req, res) => {
 });
 
 app.get('/panel', (req, res) => {
+  res.set('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+  res.set('Pragma', 'no-cache');
+  res.set('Expires', '0');
   res.sendFile('/root/pagomovil-usdt/frontend/public/pagoMovilUI.html');
 });
 app.get('/recarga', (req, res) => {
@@ -540,9 +544,11 @@ app.post('/api/wallet-backup/aceptar-compromiso', async (req, res) => {
       await db.run(
         `UPDATE usuarios
          SET compromiso_frases_aceptado = 1,
-             compromiso_frases_fecha = COALESCE(?, datetime('now'))
+             compromiso_frases_fecha = COALESCE(?, datetime('now')),
+             usuario_reconocido_verificado = CASE WHEN COALESCE(respaldo_completado, 0) = 1 THEN 1 ELSE COALESCE(usuario_reconocido_verificado, 0) END,
+             usuario_reconocido_fecha = CASE WHEN COALESCE(respaldo_completado, 0) = 1 THEN COALESCE(usuario_reconocido_fecha, ?, datetime('now')) ELSE usuario_reconocido_fecha END
          WHERE (? != '' AND telefono = ?) OR (? != '' AND cedula = ?)`,
-        [fecha, telefono, telefono, cedula, cedula]
+        [fecha, fecha, telefono, telefono, cedula, cedula]
       );
     }
     res.json({ success: true, aceptado: true, fecha });
@@ -552,6 +558,7 @@ app.post('/api/wallet-backup/aceptar-compromiso', async (req, res) => {
 });
 
 app.get('/api/wallet-backup/estado-verificacion', async (req, res) => {
+  res.set('Cache-Control', 'no-store, no-cache, must-revalidate, private');
   try {
     const telefono = String(req.query.telefono || '').trim();
     const cedula = String(req.query.cedula || '').trim();
@@ -597,8 +604,8 @@ app.post('/api/wallet-backup/marcar-reconocido', async (req, res) => {
     if (telefono || cedula) {
       await db.run(
         `UPDATE usuarios
-         SET usuario_reconocido_verificado = 1,
-             usuario_reconocido_fecha = COALESCE(usuario_reconocido_fecha, ?)
+         SETusuario_reconocido_verificado = CASE WHEN COALESCE(respaldo_completado, 0) = 1 AND COALESCE(compromiso_frases_aceptado, 0) = 1 THEN 1 ELSE COALESCE(usuario_reconocido_verificado, 0) END,
+            usuario_reconocido_fecha = CASE WHEN COALESCE(respaldo_completado, 0) = 1 AND COALESCE(compromiso_frases_aceptado, 0) = 1 THEN COALESCE(usuario_reconocido_fecha, ?) ELSE usuario_reconocido_fecha END
          WHERE (? != '' AND telefono = ?) OR (? != '' AND cedula = ?)`,
         [fecha, telefono, telefono, cedula, cedula]
       );
