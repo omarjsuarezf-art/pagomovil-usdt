@@ -1060,23 +1060,21 @@ function cerrarSesion() {
     if (caja) {
       caja.classList.add("hidden");
       caja.style.setProperty("display", "none", "important");
-    }
-    const badge = document.getElementById("badgeUsuarioVerificado12");
-    if (badge) {
-      badge.className = "inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-extrabold tracking-wide bg-emerald-500/20 text-emerald-300 border border-emerald-400/50";
-      badge.style.display = "inline-flex";
-      badge.textContent = "Usuario verificado";
-    }
-    const estado = document.getElementById("wbEstado");
-    if (estado) {
-      estado.textContent = "Usuario verificado.";
-    }
-  }
-  window.ocultarPanel12Respaldo = ocultarPanel;
-  window.mostrarPanel12Respaldo = function() {};
-  document.addEventListener("DOMContentLoaded", function() {
-    if (estaRespaldado()) ocultarPanel();
-  });
+			}
+			if (window.__pmVerificadoServidor === true) {
+				const badge = document.getElementById("badgeUsuarioVerificado12");
+				if (badge) {
+					badge.className = "inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-extrabold tracking-wide bg-emerald-500/20 text-emerald-300 border border-emerald-400/50";
+					badge.classList.remove("hidden");
+					badge.style.display = "inline-flex";
+					badge.textContent = "Usuario verificado";
+				}
+				const estado = document.getElementById("wbEstado");
+				if (estado) { estado.textContent = "Usuario verificado."; }
+			}
+		}
+		window.ocultarPanel12Respaldo = ocultarPanel;
+		window.mostrarPanel12Respaldo = function () {};
 })();
 async function ejecutarUpgradeComercial() {
   const telefono = typeof obtenerIdentificadorActivo === "function"
@@ -1248,22 +1246,38 @@ window.cambiarPinSeguridad = cambiarPinSeguridad;
       });
     }
   };
-  function syncPanelVerificado(){
+  async function syncPanelVerificado(){
+    window.__pmVerificadoServidor = false;
+    const badge = document.getElementById('badgeUsuarioVerificado12');
+    const idsCtrl = ['btnAbrirVerif12','btnEnviarCodigoWb','btnValidarCodigoWb','wbCedula','wbCorreo','wbCodigoOtp','btnIrRegistroVinculo'];
     try {
-      const tel = (localStorage.getItem('telefono') || '').trim();
-      const verificado = Boolean(tel && localStorage.getItem('vinculoCompletado_' + tel) === '1');
-      if (verificado) {
-        const badge = document.getElementById('badgeUsuarioVerificado12');
-        if (badge) { badge.classList.remove('hidden'); badge.style.display = ''; badge.textContent = 'Usuario verificado'; }
-        if (typeof ocultarPanel12Respaldo === 'function') ocultarPanel12Respaldo();
-        const box = document.getElementById('wbPostDescargaBox');
-        if (box) { box.classList.add('hidden'); box.style.display = 'none'; }
-        ['btnAbrirVerif12','btnEnviarCodigoWb','btnValidarCodigoWb','wbCedula','wbCorreo','wbCodigoOtp','btnIrRegistroVinculo'].forEach(id => {
-          const el = document.getElementById(id);
-          if (el) { el.disabled = true; el.classList.add('opacity-60','cursor-not-allowed','pointer-events-none'); }
-        });
+      const tel = (localStorage.getItem('telefono') || localStorage.getItem('telefonoUsuario') || localStorage.getItem('userPhone') || '').trim();
+      const ced = (localStorage.getItem('cedulaUsuario') || sessionStorage.getItem('cedulaUsuario') || '').trim();
+      if (!tel && !ced) {
+        if (badge) { badge.classList.add('hidden'); badge.style.display = 'none'; }
+        return;
       }
-    } catch (_) {}
+      const q = new URLSearchParams({ telefono: tel, cedula: ced });
+      const res = await fetch('/api/wallet-backup/estado-verificacion?' + q.toString(), { cache: 'no-store' });
+      const data = res.ok ? await res.json() : null;
+      const verificado = Boolean(data && data.ok && data.respaldado && data.compromiso_aceptado && data.usuario_reconocido_verificado);
+      window.__pmVerificadoServidor = verificado;
+      if (!verificado) {
+        if (badge) { badge.classList.add('hidden'); badge.style.display = 'none'; }
+        return;
+      }
+      if (badge) { badge.classList.remove('hidden'); badge.style.display = ''; badge.textContent = 'Usuario verificado'; }
+      if (typeof window.ocultarPanel12Respaldo === 'function') window.ocultarPanel12Respaldo();
+      const box = document.getElementById('wbPostDescargaBox');
+      if (box) { box.classList.add('hidden'); box.style.display = 'none'; }
+      idsCtrl.forEach(id => {
+        const el = document.getElementById(id);
+        if (el) { el.disabled = true; el.classList.add('opacity-60','cursor-not-allowed','pointer-events-none'); }
+      });
+    } catch (_) {
+      window.__pmVerificadoServidor = false;
+      if (badge) { badge.classList.add('hidden'); badge.style.display = 'none'; }
+    }
   }
   origClick();
   if (document.readyState === 'loading') {
