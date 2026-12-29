@@ -986,45 +986,100 @@ setTimeout(() => { window.location.href = '/panel'; }, 700);
   }
   document.addEventListener("DOMContentLoaded", function(){
     renderHistorial();
+      async function cargarHistorialRetirosApi() {
+        try {
+          const telEl = document.querySelector('input[name="telefono"], #telefonoRetiro, #telefono');
+          const tel = (telEl && telEl.value || localStorage.getItem("usuarioTelefono") || "").trim();
+          if (!tel) return;
+          const r = await fetch("/api/historial/" + encodeURIComponent(tel));
+          const d = await r.json().catch(() => null);
+          const rows = (d && (d.historial || d.transacciones)) || [];
+          const lista = document.getElementById("listaComprobantesRetiro");
+          const conteo = document.getElementById("conteoComprobantesRetiro");
+          if (!lista || !rows.length) return;
+          if (conteo) conteo.textContent = String(rows.length);
+          lista.innerHTML = rows.map((tx) => {
+            const hRaw = String(tx.reference_hash || "").trim();
+            const h = /^0x[a-fA-F0-9]{64}$/.test(hRaw) ? hRaw.toLowerCase() : "Pendiente de hash real";
+            const ref = tx.referencia || "N/A";
+            const fec = tx.fechaHora || "Sin fecha";
+            const mto = Number(tx.monto || 0).toFixed(2) + " USDT";
+            const dst = tx.telefonoDestino || "---";
+            return '<div style="background:#0f172a;border:1px solid #1e293b;border-radius:8px;padding:7px 9px;font-size:11px;display:flex;flex-direction:column;gap:3px;">' +
+              '<div style="display:flex;justify-content:space-between;gap:8px;"><strong style="color:#34d399;">' + ref + ' · ' + mto + '</strong><span style="color:#94a3b8;font-size:10px;">' + fec + '</span></div>' +
+              '<code style="color:#6ee7b7;word-break:break-all;font-size:10px;">' + h + '</code>' +
+              '<span style="color:#cbd5e1;word-break:break-all;font-size:10px;">Destino: ' + dst + '</span></div>';
+          }).join("");
+      } catch (_) {}
+    }
+      async function mostrarCasillaRetiroFija() {
+        const box = document.getElementById("casillaComprobanteRetiro");
+        const lista = document.getElementById("listaComprobantesRetiro");
+        const conteo = document.getElementById("conteoComprobantesRetiro");
+        const hashEl = document.getElementById("retiroCompHash");
+        if (box) { const enPanel = Boolean(document.getElementById("montoRetiro") && document.getElementById("btnConfirmarRetiro")); box.style.display = enPanel ? "block" : "none"; }
+        if (hashEl && (!hashEl.textContent || hashEl.textContent.trim() === "---")) {
+          hashEl.textContent = "Pendiente de hash real";
+        }
+        if (lista && !lista.innerHTML.trim()) {
+          lista.innerHTML = '<div style="font-size:11px;color:#64748b;">Sin retiros registrados en este dispositivo.</div>';
+        }
+        if (conteo && !conteo.textContent.trim()) conteo.textContent = "0";
+        await cargarHistorialRetirosApi();
+      }
+      mostrarCasillaRetiroFija();
     const btnCopy = document.getElementById("btnCopiarHashRetiro");
     if(btnCopy){ btnCopy.addEventListener("click", function(){ const h = (document.getElementById("retiroCompHash")?.textContent || "").trim(); if(!h || h === "---") return; navigator.clipboard?.writeText(h).catch(()=>{}); const prev = btnCopy.textContent; btnCopy.textContent = "Copiado"; setTimeout(()=>btnCopy.textContent = prev, 1200); }); }
     const btnHide = document.getElementById("btnOcultarCompRetiro");
-    if(btnHide){ btnHide.addEventListener("click", function(){ const box = document.getElementById("casillaComprobanteRetiro"); if(box) box.style.display = "none"; }); }
-  });
-  const origFetch = window.fetch.bind(window);
-  window.fetch = async function(...args){
-    const resp = await origFetch(...args);
-    try {
-      const url = typeof args[0] === "string" ? args[0] : (args[0] && args[0].url) || "";
-      if(url.includes("/api/procesar-retiro")){
-        const clone = resp.clone();
-        const data = await clone.json().catch(()=>null);
-        if(data && data.success){
-          const box = document.getElementById("casillaComprobanteRetiro");
-          if(box){
-            const fecha = data.fechaHora || new Date().toLocaleString();
-            const hash = data.hashRetiro || data.txHash || data.referencia || "---";
-            const retirado = Number(data.saldoRetirado ?? data.montoSolicitado ?? data.montoNeto ?? 0).toFixed(2) + " USDT";
-            const restante = data.saldoRestante !== undefined ? Number(data.saldoRestante).toFixed(2) + " USDT" : "Actualizado";
-            const destino = data.direccionDestino || "---";
-            document.getElementById("retiroCompFecha").textContent = fecha;
-            document.getElementById("retiroCompHash").textContent = hash;
-            document.getElementById("retiroCompMonto").textContent = retirado;
-            document.getElementById("retiroCompRestante").textContent = restante;
-            document.getElementById("retiroCompDestino").textContent = destino;
-            box.style.display = "block";
-            const hist = leerHistorial();
-            hist.unshift({ fecha, hash, monto: retirado, destino });
-            guardarHistorial(hist);
-            renderHistorial();
-            box.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    if (btnHide) {
+      btnHide.addEventListener("click", function () {
+        const box = document.getElementById("casillaComprobanteRetiro");
+        const details = document.getElementById("historialComprobantesRetiro");
+        if (box) box.style.display = "block";
+        if (details) details.open = !details.open;
+      });
+    }
+      const origFetch = window.fetch.bind(window);
+      window.fetch = async function(...args){
+        const resp = await origFetch(...args);
+        try {
+          const url = typeof args[0] === "string" ? args[0] : (args[0] && args[0].url) || "";
+          if(url.includes("/api/procesar-retiro")){
+            const clone = resp.clone();
+            const data = await clone.json().catch(()=>null);
+            if(data && data.success){
+              const box = document.getElementById("casillaComprobanteRetiro");
+              if(box){
+                const fecha = data.fechaHora || new Date().toLocaleString();
+                const rawHash = String(data.txHash || data.hashRetiro || "").trim();
+                const hashReal = /^0x[a-fA-F0-9]{64}$/.test(rawHash) ? rawHash.toLowerCase() : "";
+                const hash = hashReal || "Pendiente de hash real";
+                const refComprobante = String(data.referencia || "N/A").trim();
+                const estadoComprobante = String(data.estado || (hashReal ? "VERIFICADA" : "PENDIENTE_HASH")).trim();
+                const solicitadoNum = Number(data.montoSolicitado ?? data.monto ?? 0);
+                const comisionNum = Number(data.comision ?? 1);
+                const netoNum = Number(data.montoNeto ?? Math.max(0, solicitadoNum - comisionNum));
+                const retirado = Number(data.saldoRetirado ?? data.montoSolicitado ?? data.montoNeto ?? 0).toFixed(2) + " USDT";
+                const restante = data.saldoRestante !== undefined ? Number(data.saldoRestante).toFixed(2) + " USDT" : "Actualizado";
+                const destino = data.direccionDestino || "---";
+                document.getElementById("retiroCompFecha").textContent = fecha;
+                document.getElementById("retiroCompHash").textContent = hash;
+                document.getElementById("retiroCompMonto").textContent = retirado;
+                document.getElementById("retiroCompRestante").textContent = restante;
+                document.getElementById("retiroCompDestino").textContent = destino + " · Ref: " + refComprobante + " · " + estadoComprobante + " (Neto: " + netoNum.toFixed(2) + " / Com: " + comisionNum.toFixed(2) + ")";
+                box.style.display = "block";
+                const hist = leerHistorial();
+                hist.unshift({ fecha, hash, monto: retirado, destino });
+                guardarHistorial(hist);
+                renderHistorial();
+                box.scrollIntoView({ behavior: "smooth", block: "nearest" });
+              }
+            }
           }
-        }
-      }
-    } catch(e){}
-    return resp;
-  };
-})();
+        } catch (err) {}
+        return resp;
+      };
+    })();
 
 let retoCaptchaActual = '';
 async function cargarRetoCaptcha() {
@@ -1045,29 +1100,10 @@ async function cargarRetoCaptcha() {
 document.addEventListener('DOMContentLoaded', () => {
   cargarRetoCaptcha();
 });
-
+});
 </script>
 
-<div id="casillaComprobanteRetiro" style="display:none;width:100%;max-width:100%;margin:14px 0 6px;padding:12px;box-sizing:border-box;border-radius:12px;background:#0b1320;border:1px solid #10b981;color:#e2e8f0;font-family:system-ui,-apple-system,sans-serif;">
-  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;border-bottom:1px solid rgba(148,163,184,0.2);padding-bottom:6px;margin-bottom:8px;flex-wrap:wrap;">
-    <strong style="color:#34d399;font-size:12px;">COMPROBANTE DE RETIRO</strong>
-    <div style="display:flex;align-items:center;gap:6px;">
-      <span id="retiroCompFecha" style="font-size:11px;color:#94a3b8;"></span>
-      <button type="button" id="btnCopiarHashRetiro" style="background:#1e293b;color:#e2e8f0;border:1px solid #334155;border-radius:6px;padding:2px 7px;font-size:10px;cursor:pointer;">Copiar Hash</button>
-      <button type="button" id="btnOcultarCompRetiro" style="background:transparent;color:#94a3b8;border:none;font-size:12px;cursor:pointer;padding:0 4px;">✕</button>
-    </div>
-  </div>
-  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;font-size:12px;">
-    <div><span style="color:#94a3b8;display:block;font-size:10px;">HASH / REFERENCIA</span><code id="retiroCompHash" style="color:#6ee7b7;word-break:break-all;font-size:11px;">---</code></div>
-    <div><span style="color:#94a3b8;display:block;font-size:10px;">SALDO RETIRADO</span><strong id="retiroCompMonto" style="color:#ffffff;font-size:12px;">0.00 USDT</strong></div>
-    <div><span style="color:#94a3b8;display:block;font-size:10px;">SALDO RESTANTE</span><strong id="retiroCompRestante" style="color:#fbbf24;font-size:12px;">0.00 USDT</strong></div>
-    <div><span style="color:#94a3b8;display:block;font-size:10px;">DESTINO</span><code id="retiroCompDestino" style="color:#cbd5e1;word-break:break-all;font-size:11px;">---</code></div>
-  </div>
-  <details id="historialComprobantesRetiro" style="margin-top:10px;border-top:1px solid rgba(148,163,184,0.15);padding-top:8px;">
-    <summary style="cursor:pointer;font-size:11px;color:#94a3b8;user-select:none;">Comprobantes de retiro recientes (<span id="conteoComprobantesRetiro">0</span>)</summary>
-    <div id="listaComprobantesRetiro" style="margin-top:8px;display:flex;flex-direction:column;gap:6px;max-height:190px;overflow-y:auto;"></div>
-  </details>
-</div>
+
 
 <script>
 (function() {
@@ -1316,5 +1352,30 @@ document.addEventListener('DOMContentLoaded', () => {
 })();
 </script>
 
+
+
+<script>
+(function(){
+  async function cargarRetoCaptchaGlobal() {
+    try {
+      const r = await fetch("/api/captcha-reto", { cache: "no-store" });
+      const d = await r.json();
+      if (d && d.success) {
+        window.retoCaptchaActual = d.retoId;
+        const box = document.getElementById("textoRetoCaptcha");
+        const inp = document.getElementById("codigoHumano");
+        if (box) box.textContent = d.codigo;
+        if (inp) inp.value = "";
+      }
+    } catch (e) { console.error("Error cargando prueba humana:", e); }
+  }
+  window.cargarRetoCaptcha = cargarRetoCaptchaGlobal;
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", cargarRetoCaptchaGlobal);
+  } else {
+    cargarRetoCaptchaGlobal();
+  }
+})();
+</script>
 </body>
 </html>
