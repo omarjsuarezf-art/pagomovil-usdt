@@ -309,59 +309,93 @@ async function consultarSaldoUsdtPolygon(walletAddress) {
 }
 
 async function verificarHashPolygonEnBlockchain(txHash, montoEsperadoMinimo) {
-    return new Promise((resolve) => {
-        if (!txHash || txHash.trim().length < 10) {
-            return resolve({ valido: false, mensaje: '❌ Hash de transacción de Polygon inválido.' });
-        }
+  return new Promise((resolve) => {
+    if (!txHash || !/^0x[a-fA-F0-9]{64}$/.test(txHash.trim())) {
+      return resolve({ valido: false, mensaje: 'Hash de transacción de Polygon inválido (debe ser 0x + 64 hex).' });
+    }
+    const cleanHash = txHash.trim().toLowerCase();
+    const rpcUrl = (process.env.POLYGON_RPC_URL || 'https://polygon-mainnet.g.alchemy.com/v2/aih_QXifklhC8Iqox8-9wTbcR').trim();
+    let parsedUrl;
+    try {
+      parsedUrl = new URL(rpcUrl);
+    } catch (_) {
+      return resolve({ valido: false, mensaje: 'POLYGON_RPC_URL inválido en .env.' });
+    }
 
-        const cleanHash = txHash.trim().startsWith('0x') ? txHash.trim() : `0x${txHash.trim()}`;
-        const https = require('https');
-        const data = JSON.stringify({
-            jsonrpc: '2.0',
-            method: 'eth_getTransactionReceipt',
-            params: [cleanHash],
-            id: 1
-        });
-
-        const reqOptions = {
-            hostname: 'polygon-mainnet.g.alchemy.com',
-            path: '/v2/alh_QXifklhC8Igox8-9wTbcR',
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'Content-Length': data.length
-            }
-        };
-
-        const req = https.request(reqOptions, (res) => {
-            let body = '';
-            res.on('data', (chunk) => body += chunk);
-            res.on('end', () => {
-                try {
-                    const responseJson = JSON.parse(body);
-                    const receipt = responseJson.result;
-                    if (receipt && receipt.status === '0x1') {
-                        return resolve({ valido: true, mensaje: '✅ Transacción verificada correctamente en Polygon.' });
-                    } else {
-                        return resolve({ valido: false, mensaje: '❌ La transacción falló o aún no está confirmada.' });
-                    }
-                } catch (err) {
-                    return resolve({ valido: false, mensaje: '❌ Error procesando respuesta de la blockchain.' });
-                }
-            });
-        });
-
-        req.on('error', (e) => {
-            console.error("⚠️ Error de conexión con Alchemy:", e.message);
-            return resolve({ valido: false, mensaje: '❌ Error de red consultando la blockchain.' });
-        });
-
-        req.write(data);
-        req.end();
+    const data = JSON.stringify({
+      jsonrpc: '2.0',
+      method: 'eth_getTransactionReceipt',
+      params: [cleanHash],
+      id: 1
     });
+
+    const client = parsedUrl.protocol === 'http:' ? require('http') : require('https');
+    const req = client.request({
+      hostname: parsedUrl.hostname,
+      port: parsedUrl.port || (parsedUrl.protocol === 'http:' ? 80 : 443),
+      path: parsedUrl.pathname + parsedUrl.search,
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Content-Length': Buffer.byteLength(data)
+      }
+    }, (res) => {
+      let body = '';
+      res.on('data', (chunk) => { body += chunk; });
+      res.on('end', () => {
+        try {
+          const responseJson = JSON.parse(body);
+          const receipt = responseJson && responseJson.result;
+          if (!receipt || receipt.status !== '0x1') {
+            return resolve({ valido: false, mensaje: 'La transacción falló o aún no está confirmada.' });
+          }
+
+          const USDT_POLYGON = '0xc2132d05d31c914a87c6611c10748aeb0487e8d5';
+          const TRANSFER_TOPIC = '0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef';
+          const logs = Array.isArray(receipt.logs) ? receipt.logs : [];
+          const usdtTransfers = logs.filter((log) =>
+            log &&
+            String(log.address || '').toLowerCase() === USDT_POLYGON &&
+            Array.isArray(log.topics) &&
+            String(log.topics[0] || '').toLowerCase() === TRANSFER_TOPIC
+          );
+
+          if (!usdtTransfers.length) {
+            return resolve({ valido: false, mensaje: 'El hash no contiene una transferencia ERC-20 USDT válida en Polygon.' });
+          }
+
+          const minimoNum = Number(montoEsperadoMinimo);
+          if (Number.isFinite(minimoNum) && minimoNum > 0) {
+            const minUnits = BigInt(Math.round(minimoNum * 1e6));
+            const cumpleMonto = usdtTransfers.some((log) => {
+              try {
+                const rawVal = log.data && log.data !== '0x' ? BigInt(log.data) : 0n;
+                return rawVal >= minUnits;
+              } catch (_) {
+                return false;
+              }
+            });
+            if (!cumpleMonto) {
+              return resolve({ valido: false, mensaje: 'La transferencia USDT en Polygon es menor al monto esperado.' });
+            }
+          }
+
+          return resolve({ valido: true, mensaje: 'Transferencia USDT verificada en Polygon.' });
+        } catch (err) {
+          return resolve({ valido: false, mensaje: 'Error procesando respuesta de la blockchain.' });
+        }
+      });
+    });
+
+    req.on('error', (e) => {
+      console.error('Error de conexión RPC Polygon:', e.message);
+      return resolve({ valido: false, mensaje: 'Error de red consultando la blockchain.' });
+    });
+
+    req.write(data);
+    req.end();
+  });
 }
-
-
 // ==========================================
 // FUNCIÓN ÚNICA Y SEGURA DE ENVÍO POR GREEN-API
 // ==========================================
@@ -599,7 +633,7 @@ app.post('/api/wallet-backup/marcar-reconocido', async (req, res) => {
     if (telefono || cedula) {
       await db.run(
         `UPDATE usuarios
-         SETusuario_reconocido_verificado = CASE WHEN COALESCE(respaldo_completado, 0) = 1 AND COALESCE(compromiso_frases_aceptado, 0) = 1 THEN 1 ELSE COALESCE(usuario_reconocido_verificado, 0) END,
+         SET usuario_reconocido_verificado = CASE WHEN COALESCE(respaldo_completado, 0) = 1 AND COALESCE(compromiso_frases_aceptado, 0) = 1 THEN 1 ELSE COALESCE(usuario_reconocido_verificado, 0) END,
             usuario_reconocido_fecha = CASE WHEN COALESCE(respaldo_completado, 0) = 1 AND COALESCE(compromiso_frases_aceptado, 0) = 1 THEN COALESCE(usuario_reconocido_fecha, ?) ELSE usuario_reconocido_fecha END
          WHERE (? != '' AND telefono = ?) OR (? != '' AND cedula = ?)`,
         [fecha, telefono, telefono, cedula, cedula]
@@ -669,7 +703,7 @@ app.post('/api/login', limiterPagos, async (req, res) => {
     }
 
     try {
-        const usuario = await db.get('SELECT * FROM usuarios WHERE telefono = ? OR merchant_id = ?', [telefono, telefono]);
+        const usuario = await db.get('SELECT id, telefono, pinSeguridad, assigned_wallet FROM usuarios WHERE telefono = ? OR merchant_id = ?', [telefono, telefono]);
         if (!usuario) {
             return res.status(404).json({ success: false, message: '❌ El número no está registrado. Complete primero su registro y vinculación abajo (Cédula, Método y Correo/Cuenta) para crear su cuenta.' });
         }
@@ -1065,14 +1099,14 @@ app.get('/api/historial/:telefono', limiterConsultasComercio, async (req, res) =
 app.get('/api/usuario-wallet/:telefono', async (req, res) => {
     const telefono = (req.params.telefono || '').trim();
     try {
-        const user = await db.get('SELECT assigned_wallet FROM usuarios WHERE telefono = ? OR merchant_id = ?', [telefono, telefono]);
-        if (!user || !user.assigned_wallet) {
-            // Si por alguna razón no la tuviera creada, se la generamos de emergencia
-            const nueva = generarWalletIndividual();
-            await db.run('UPDATE usuarios SET assigned_wallet = ?, private_key = NULL WHERE telefono = ? OR merchant_id = ?', [nueva.address, telefono, telefono]);
-            return res.json({ success: true, wallet: nueva.address });
-        }
-        res.json({ success: true, wallet: user.assigned_wallet });
+      const user = await db.get('SELECT assigned_wallet, respaldo_completado, compromiso_frases_aceptado, usuario_reconocido_verificado FROM usuarios WHERE telefono = ? OR merchant_id = ?', [telefono, telefono]);
+      const flags = { respaldado: !!(user && +user.respaldo_completado === 1), compromiso_aceptado: !!(user && +user.compromiso_frases_aceptado === 1), usuario_reconocido_verificado: !!(user && +user.usuario_reconocido_verificado === 1) };
+      if (!user || !user.assigned_wallet) {
+        const nueva = generarWalletIndividual();
+        await db.run('UPDATE usuarios SET assigned_wallet = ?, private_key = NULL WHERE telefono = ? OR merchant_id = ?', [nueva.address, telefono, telefono]);
+        return res.json({ success: true, wallet: nueva.address, ...flags });
+      }
+      res.json({ success: true, wallet: user.assigned_wallet, ...flags });
     } catch (err) {
         console.error("Error obteniendo wallet personal:", err.message);
         res.status(500).json({ success: false, message: 'Error interno al obtener la wallet' });
@@ -1083,8 +1117,8 @@ app.get('/api/wallet-backup/status/:telefono', async (req, res) => {
   const telefono = String(req.params.telefono || '').trim();
   if (!telefono) return res.json({ success: true, respaldado: false });
   try {
-    const row = await db.get('SELECT respaldo_completado FROM usuarios WHERE telefono = ? OR merchant_id = ?', [telefono, telefono]);
-    res.json({ success: true, respaldado: Boolean(row && Number(row.respaldo_completado) === 1) });
+      const row = await db.get('SELECT respaldo_completado, compromiso_frases_aceptado, usuario_reconocido_verificado FROM usuarios WHERE telefono = ? OR merchant_id = ?', [telefono, telefono]);
+      res.json({ success: true, respaldado: !!(row && +row.respaldo_completado === 1), compromiso_aceptado: !!(row && +row.compromiso_frases_aceptado === 1), usuario_reconocido_verificado: !!(row && +row.usuario_reconocido_verificado === 1) });
   } catch (err) {
     res.status(500).json({ success: false, respaldado: false, message: 'Error consultando estado de respaldo' });
   }
@@ -1354,79 +1388,147 @@ app.post('/api/upgrade-account', limiterPagos, procesarUpgradeComercialHandler);
 // PROCESAR RETIRO DESDE LA WALLET INDIVIDUAL
 // ==========================================
 async function procesarRetiroHandler(req, res) {
-    try {
-        const { telefono, pin, direccionDestino, monto } = req.body;
+  let txAbierta = false;
+  try {
+    const { telefono, pin, direccionDestino, monto, txHash } = req.body || {};
 
-        // 1. Validar que vengan los datos obligatorios
-        if (!telefono || !direccionDestino || !monto) {
-            return res.status(400).json({ success: false, message: 'Faltan datos obligatorios para el retiro (dirección o monto).' });
-        }
-
-        // 2. Buscar al usuario y su PIN en SQLite
-        const usuario = await db.get('SELECT * FROM usuarios WHERE telefono = ?', [telefono]);
-        if (!usuario) {
-            return res.status(400).json({ success: false, message: 'Usuario no encontrado en la plataforma.' });
-        }
-
-        if (pin && usuario.pinSeguridad && usuario.pinSeguridad !== pin) {
-            return res.status(400).json({ success: false, message: 'PIN incorrecto.' });
-        }
-
-        // 3. Verificar saldo en el monedero del usuario
-        const walletUser = await db.get('SELECT * FROM wallets WHERE user_id = ?', [usuario.id]);
-        if (!walletUser) {
-            return res.status(400).json({ success: false, message: 'Monedero no encontrado para este usuario.' });
-        }
-
-        const montoNum = parseFloat(monto);
-        const COMISION = 1.0; // 1 USDT de comisión
-        const montoNeto = montoNum - COMISION;
-        if (montoNeto <= 0) {
-            return res.status(400).json({ success: false, message: 'El monto del retiro debe ser superior a la comisión ($1.00).' });
-        }
-
-        if (walletUser.usdt_balance < montoNum) {
-            return res.status(400).json({ success: false, message: 'Saldo insuficiente en tu monedero.' });
-        }
-
-        // 4. Descontar saldo localmente en la base de datos
-        await db.run('UPDATE wallets SET usdt_balance = usdt_balance - ? WHERE user_id = ?', [montoNum, usuario.id]);
-
-        const referenciaRetiro = 'RET-' + Math.floor(100000 + Math.random() * 900000);
-      const hashRetiro = '0xRET' + require("crypto").createHash("sha256").update(`${referenciaRetiro}|${usuario.telefono}|${direccionDestino}|${montoNum}|${Date.now()}`).digest("hex").slice(0, 40);
-      const fechaHoraRetiro = new Date().toLocaleString('es-VE', { timeZone: 'America/Caracas' });
-      const saldoAnteriorRetiro = Number(walletUser.usdt_balance || 0);
-      const saldoRestanteRetiro = Math.max(0, saldoAnteriorRetiro - montoNum);
-
-      await db.run(
-        'INSERT INTO transacciones (referencia, monto, telefonoEmisor, telefonoDestino, reference_hash, fechaHora) VALUES (?, ?, ?, ?, ?, ?)',
-        [referenciaRetiro, montoNum, usuario.telefono, direccionDestino.trim(), hashRetiro, fechaHoraRetiro]
-      );
-
-      // 5. Retornar éxito con detalle completo para comprobante y verificación
-    await notificarRespaldoPendienteSiAplica(req.body && (req.body.userId || req.body.user_id) || (usuario && usuario.id));
-      return res.json({
-        success: true,
-        message: `Retiro de $${montoNeto.toFixed(2)} USDT procesado con éxito!`,
-        referencia: referenciaRetiro,
-        hashRetiro: hashRetiro,
-        txHash: hashRetiro,
-        montoSolicitado: Number(montoNum.toFixed(2)),
-        comision: Number(COMISION.toFixed(2)),
-        montoNeto: Number(montoNeto.toFixed(2)),
-        saldoRetirado: Number(montoNum.toFixed(2)),
-        saldoAnterior: Number(saldoAnteriorRetiro.toFixed(2)),
-        saldoRestante: Number(saldoRestanteRetiro.toFixed(2)),
-        direccionDestino: direccionDestino.trim(),
-        fechaHora: fechaHoraRetiro
+    if (!telefono || !direccionDestino || monto === undefined || monto === null) {
+      return res.status(400).json({
+        success: false,
+        message: "Faltan datos obligatorios para el retiro (teléfono, dirección o monto)."
       });
-
-    } catch (error) {
-        console.error("Error en procesarRetiroHandler:", error);
-        return res.status(500).json({ success: false, message: `Error en el servidor al procesar el retiro: ${error.message}` });
     }
+
+    const dirLimpia = String(direccionDestino).trim();
+    if (!/^0x[a-fA-F0-9]{40}$/.test(dirLimpia)) {
+      return res.status(400).json({
+        success: false,
+        message: "Dirección de destino inválida para Polygon (debe ser 0x + 40 hex)."
+      });
+    }
+
+    const montoNum = Number(monto);
+    const COMISION = 1.0;
+    const montoNeto = montoNum - COMISION;
+
+    if (!Number.isFinite(montoNum) || montoNum <= 0 || montoNeto <= 0) {
+      return res.status(400).json({
+        success: false,
+        message: "El monto del retiro debe ser numérico y superior a la comisión ($1.00)."
+      });
+    }
+
+    const usuario = await db.get("SELECT * FROM usuarios WHERE telefono = ?", [String(telefono).trim()]);
+    if (!usuario) {
+      return res.status(404).json({ success: false, message: "Usuario no encontrado en la plataforma." });
+    }
+
+    if (usuario.pinSeguridad && usuario.pinSeguridad !== String(pin || "").trim()) {
+      return res.status(401).json({ success: false, message: "PIN incorrecto." });
+    }
+
+    const hashLimpio = typeof txHash === "string" ? txHash.trim().toLowerCase() : "";
+  if (!/^0x[a-f0-9]{64}$/.test(hashLimpio)) {
+    return res.status(400).json({
+      success: false,
+      message: "Debes proporcionar un txHash válido de Polygon (0x + 64 hex) para procesar el retiro."
+    });
+  }
+  const hashExistente = await db.get(
+    "SELECT id FROM transacciones WHERE LOWER(reference_hash) = ? LIMIT 1",
+    [hashLimpio]
+  );
+  if (hashExistente) {
+    return res.status(409).json({
+      success: false,
+      message: "Ese txHash ya fue registrado en otra operación."
+    });
+  }
+  const verif = await verificarHashPolygonEnBlockchain(hashLimpio, montoNeto);
+  if (!verif || !verif.valido) {
+    return res.status(400).json({
+      success: false,
+      message: (verif && verif.mensaje) || "No se pudo verificar el txHash en Polygon."
+    });
+  }
+  const hashVerificado = hashLimpio;
+  const estadoRetiro = "VERIFICADA";
+
+  const referenciaRetiro = "RET-" + Date.now() + "-" + Math.floor(100000 + Math.random() * 900000);
+    const fechaHoraRetiro = new Date().toLocaleString("es-VE", { timeZone: "America/Caracas" });
+
+    await db.exec("BEGIN IMMEDIATE TRANSACTION");
+    txAbierta = true;
+
+    const walletAntes = await db.get(
+      "SELECT usdt_balance FROM wallets WHERE user_id = ? LIMIT 1",
+      [usuario.id]
+    );
+    if (!walletAntes) {
+      await db.exec("ROLLBACK");
+      txAbierta = false;
+      return res.status(404).json({ success: false, message: "Monedero no encontrado para este usuario." });
+    }
+
+    const saldoAnterior = Number(walletAntes.usdt_balance || 0);
+    const updateRes = await db.run(
+      "UPDATE wallets SET usdt_balance = usdt_balance - ? WHERE user_id = ? AND usdt_balance >= ?",
+      [montoNum, usuario.id, montoNum]
+    );
+
+    if (!updateRes || updateRes.changes === 0) {
+      await db.exec("ROLLBACK");
+      txAbierta = false;
+      return res.status(400).json({ success: false, message: "Saldo insuficiente en tu monedero." });
+    }
+
+    await db.run(
+      "INSERT INTO transacciones (referencia, monto, telefonoEmisor, telefonoDestino, reference_hash, fechaHora) VALUES (?, ?, ?, ?, ?, ?)",
+      [referenciaRetiro, montoNum, usuario.telefono, dirLimpia, hashVerificado, fechaHoraRetiro]
+    );
+
+    await db.exec("COMMIT");
+    txAbierta = false;
+
+    const saldoRestante = Number(Math.max(0, saldoAnterior - montoNum).toFixed(2));
+
+    if (typeof notificarRespaldoPendienteSiAplica === "function") {
+      await notificarRespaldoPendienteSiAplica(
+        (req.body && (req.body.userId || req.body.user_id)) || usuario.id
+      );
+    }
+
+    return res.json({
+      success: true,
+      estado: estadoRetiro,
+      verificadoEnRed: estadoRetiro === "VERIFICADA",
+      message: estadoRetiro === "VERIFICADA"
+        ? "Retiro de " + montoNeto.toFixed(2) + " USDT verificado en Polygon."
+        : "Retiro de " + montoNeto.toFixed(2) + " USDT registrado como pendiente de hash real.",
+      referencia: referenciaRetiro,
+      txHash: hashVerificado,
+      hashRetiro: hashVerificado,
+      montoSolicitado: Number(montoNum.toFixed(2)),
+      comision: Number(COMISION.toFixed(2)),
+      montoNeto: Number(montoNeto.toFixed(2)),
+      saldoAnterior: Number(saldoAnterior.toFixed(2)),
+      saldoRestante,
+      walletOrigen: usuario.assigned_wallet || null,
+      direccionDestino: dirLimpia,
+      fechaHora: fechaHoraRetiro
+    });
+  } catch (error) {
+    if (txAbierta) {
+      try { await db.exec("ROLLBACK"); } catch (_) {}
+    }
+    console.error("Error en procesarRetiroHandler:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Error en el servidor al procesar el retiro: " + error.message
+    });
+  }
 }
-// ==========================================
+
 // PROCESAMIENTO DE ENVÍOS DE PAGO ENTRE USUARIOS
 // ==========================================
 const enviarPagoHandler = async (req, res) => {

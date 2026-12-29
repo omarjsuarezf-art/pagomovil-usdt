@@ -391,7 +391,7 @@
                             Confirmar y Procesar Retiro
                         </button>
                     </form>
-<div id="casillaComprobanteRetiro" style="display:none;width:100%;max-width:100%;margin:14px 0 6px;padding:12px;box-sizing:border-box;border-radius:12px;background:#0b1320;border:1px solid #10b981;color:#e2e8f0;font-family:system-ui,-apple-system,sans-serif;">
+<div id="casillaComprobanteRetiro" style="display:block;width:100%;max-width:440px;margin:12px auto 0;padding:10px;box-sizing:border-box;border-radius:10px;background:#0b1320;border:1px solid #10b981;color:#e2e8f0;font-size:11px;">
   <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;border-bottom:1px solid rgba(148,163,184,0.2);padding-bottom:6px;margin-bottom:8px;flex-wrap:wrap;">
     <strong style="color:#34d399;font-size:12px;">COMPROBANTE DE RETIRO</strong>
     <div style="display:flex;align-items:center;gap:6px;">
@@ -401,7 +401,7 @@
     </div>
   </div>
   <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;font-size:12px;">
-    <div><span style="color:#94a3b8;display:block;font-size:10px;">HASH / REFERENCIA</span><code id="retiroCompHash" style="color:#6ee7b7;word-break:break-all;font-size:11px;">---</code></div>
+    <div><span style="color:#94a3b8;display:block;font-size:10px;">HASH POLYGON</span><code id="retiroCompHash" style="color:#6ee7b7;word-break:break-all;font-size:11px;">---</code></div>
     <div><span style="color:#94a3b8;display:block;font-size:10px;">SALDO RETIRADO</span><strong id="retiroCompMonto" style="color:#ffffff;font-size:12px;">0.00 USDT</strong></div>
     <div><span style="color:#94a3b8;display:block;font-size:10px;">SALDO RESTANTE</span><strong id="retiroCompRestante" style="color:#fbbf24;font-size:12px;">0.00 USDT</strong></div>
     <div><span style="color:#94a3b8;display:block;font-size:10px;">DESTINO</span><code id="retiroCompDestino" style="color:#cbd5e1;word-break:break-all;font-size:11px;">---</code></div>
@@ -1013,7 +1013,14 @@ function cerrarSesion() {
           const box = document.getElementById("casillaComprobanteRetiro");
           if(box){
             const fecha = data.fechaHora || new Date().toLocaleString();
-            const hash = data.hashRetiro || data.txHash || data.referencia || "---";
+            const rawHash = String(data.txHash || data.hashRetiro || "").trim();
+              const hashReal = /^0x[a-fA-F0-9]{64}$/.test(rawHash) ? rawHash.toLowerCase() : "";
+              const hash = hashReal || "Pendiente de hash real";
+              const refComprobante = String(data.referencia || "N/A").trim();
+              const estadoComprobante = String(data.estado || (hashReal ? "VERIFICADA" : "PENDIENTE_HASH")).trim();
+              const solicitadoNum = Number(data.montoSolicitado ?? data.monto ?? 0);
+              const comisionNum = Number(data.comision ?? 1);
+              const netoNum = Number(data.montoNeto ?? Math.max(0, solicitadoNum - comisionNum));
             const retirado = Number(data.saldoRetirado ?? data.montoSolicitado ?? data.montoNeto ?? 0).toFixed(2) + " USDT";
             const restante = data.saldoRestante !== undefined ? Number(data.saldoRestante).toFixed(2) + " USDT" : "Actualizado";
             const destino = data.direccionDestino || "---";
@@ -1021,7 +1028,8 @@ function cerrarSesion() {
             document.getElementById("retiroCompHash").textContent = hash;
             document.getElementById("retiroCompMonto").textContent = retirado;
             document.getElementById("retiroCompRestante").textContent = restante;
-            document.getElementById("retiroCompDestino").textContent = destino;
+            const origen = data.walletOrigen || data.assigned_wallet || "---";
+      document.getElementById("retiroCompDestino").textContent = "Origen: " + origen + " -> Destino: " + destino + " · Ref: " + refComprobante + " · " + estadoComprobante + " (Neto: " + netoNum.toFixed(2) + " / Com: " + comisionNum.toFixed(2) + ")";
             box.style.display = "block";
             const hist = leerHistorial();
             hist.unshift({ fecha, hash, monto: retirado, destino });
@@ -1260,7 +1268,7 @@ window.cambiarPinSeguridad = cambiarPinSeguridad;
       const q = new URLSearchParams({ telefono: tel, cedula: ced });
       const res = await fetch('/api/wallet-backup/estado-verificacion?' + q.toString(), { cache: 'no-store' });
       const data = res.ok ? await res.json() : null;
-      const verificado = Boolean(data && data.ok && data.respaldado && data.compromiso_aceptado && data.usuario_reconocido_verificado);
+      const verificado = Boolean(data && data.ok && data.usuario_reconocido_verificado);
       window.__pmVerificadoServidor = verificado;
       if (!verificado) {
         if (badge) { badge.classList.add('hidden'); badge.style.display = 'none'; }
