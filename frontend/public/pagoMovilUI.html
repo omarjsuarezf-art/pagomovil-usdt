@@ -383,6 +383,10 @@
                             <input type="text" id="destinoRetiro" placeholder="Ej: 0x71C... (Tu dirección de Polygon)" required class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-500 font-mono">
                         </div>
                         <div>
+        <label class="block text-[11px] text-slate-400 mb-1">Hash de Transacción en Polygon (0x + 64 hex)</label>
+        <input type="text" id="hashRetiroPolygon" placeholder="0x... (hash verificado en Polygon)" required class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-500 font-mono">
+      </div>
+      <div>
                             <label class="block text-[11px] text-slate-400 mb-1">Monto a Retirar (USDT)</label>
                             <input type="number" step="0.01" id="montoRetiro" placeholder="Ej: 25.00" required class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-500 font-bold">
                         </div>
@@ -891,17 +895,17 @@ const bloqueOperativo = document.getElementById('bloqueOperativoPanel');
             if (!pinSeguridad) return;
 
             try {
-                const res = await fetch('/api/procesar-retiro', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ 
-                        plataforma, 
-                        direccionDestino, 
-                        monto, 
-                        pin: pinSeguridad.trim(), 
-                        telefono 
-                    })
-                });
+      const hashInput = document.getElementById("hashRetiroPolygon");
+      const txHash = hashInput ? hashInput.value.trim().toLowerCase() : "";
+      if (!/^0x[a-f0-9]{64}$/.test(txHash)) {
+        alert("HASH INVÁLIDO: Debes ingresar un txHash de Polygon (0x + 64 hex).");
+        return;
+      }
+      const res = await fetch('/api/procesar-retiro', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ plataforma, direccionDestino, monto, txHash, pin: pinSeguridad.trim(), telefono })
+      })
 
                 const data = await res.json();
 

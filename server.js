@@ -1452,6 +1452,22 @@ async function procesarRetiroHandler(req, res) {
     });
   }
   const hashVerificado = hashLimpio;
+      const usrWallet = await db.get("SELECT assigned_wallet FROM usuarios WHERE id = ? LIMIT 1", [usuario.id]);
+      const walletOrigen = (usuario.assigned_wallet || (usrWallet && usrWallet.assigned_wallet) || "").trim();
+      const checkPolygonRetiro = await consultarSaldoUsdtPolygon(walletOrigen);
+      if (!checkPolygonRetiro || !checkPolygonRetiro.ok) {
+        return res.status(400).json({
+          success: false,
+          message: (checkPolygonRetiro && checkPolygonRetiro.mensaje) || "No se pudo consultar el saldo USDT on-chain de la cartera asignada."
+        });
+      }
+      if (Number(checkPolygonRetiro.saldo) < montoNum) {
+        return res.status(400).json({
+          success: false,
+          message: `Saldo on-chain insuficiente en Polygon (${Number(checkPolygonRetiro.saldo).toFixed(2)} USDT disponibles para retirar ${montoNum.toFixed(2)} USDT).`
+        });
+      }
+
   const estadoRetiro = "VERIFICADA";
 
   const referenciaRetiro = "RET-" + Date.now() + "-" + Math.floor(100000 + Math.random() * 900000);
